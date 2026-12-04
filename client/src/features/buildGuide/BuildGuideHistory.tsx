@@ -50,8 +50,8 @@ export function BuildGuideHistory({
       )
       setGuides((prev) => [res.guide, ...prev])
       setStatus('Saved guide snapshot to project history.')
-    } catch {
-      setStatus('Could not save snapshot (sign in or try again).')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not save snapshot.')
     } finally {
       setSaving(false)
     }

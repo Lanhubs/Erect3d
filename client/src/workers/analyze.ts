@@ -7,6 +7,7 @@ import { scanDoorSwings } from './doorSwings'
 import { filterWallNetwork } from './wallNetwork'
 import { scanPlanDetails } from './planDetails'
 import { consolidateWalls } from './consolidateWalls'
+import { scanDashedLines } from './dashedLines'
 export { scanWalls } from './wallScan'
 
 export async function analyzePlan(pixels: Uint8ClampedArray, width: number, height: number) {
@@ -25,6 +26,7 @@ export async function analyzePlan(pixels: Uint8ClampedArray, width: number, heig
   return {
     candidates,
     features,
+    dashedLines: scanDashedLines(fine, width, height),
     details: scanPlanDetails(fine, candidates, width, height),
     report: {
       width,

@@ -29,6 +29,8 @@ export function applyArchitecturalSystems(
       id: `ai_${digest(`${analysisId}:system:${requirement.id}`).slice(0, 32)}`,
       name: requirement.name,
       levelId: level.id,
+      ...(requirement.boundaryId ? { sourceCandidateId: requirement.boundaryId } : {}),
+      ...(requirement.relatedFeatureIds ? { relatedFeatureIds: requirement.relatedFeatureIds } : {}),
       origin: requirement.origin,
       evidence: requirement.evidence,
       assumptions: requirement.assumptions,

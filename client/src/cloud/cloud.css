@@ -59,6 +59,54 @@
   background: white;
   border-radius: 6px;
 }
+.pricing-checkout-page {
+  max-width: 760px;
+  background: #f3f0ea;
+  color: #1f2d2c;
+}
+.pricing-checkout-panel {
+  margin: 28px auto;
+  padding: clamp(20px, 5vw, 40px);
+  border: 1px solid rgba(25, 36, 34, 0.16);
+  background: #f8f5f1;
+}
+.pricing-checkout-panel .eyebrow {
+  margin: 0 0 12px;
+  color: #a06a3d;
+  font:
+    600 11px 'IBM Plex Mono',
+    monospace;
+  letter-spacing: 0.16em;
+}
+.pricing-checkout-panel h1 {
+  margin: 0;
+  color: #1d2d2d;
+  font-size: clamp(2rem, 7vw, 3.2rem);
+  letter-spacing: -0.06em;
+}
+.pricing-checkout-amount {
+  color: #1d2d2d;
+  font-size: 1.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pricing-checkout-amount span {
+  color: rgba(29, 42, 45, 0.66);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+.pricing-checkout-provider {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(25, 36, 34, 0.12);
+  color: rgba(29, 42, 45, 0.68);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.pricing-checkout-panel > .cloud-signin {
+  margin: 18px 0 0;
+  padding: 18px;
+}
 .cloud-signin form,
 .cloud-tools form {
   display: grid;

@@ -14,6 +14,9 @@ export function responseSchema(
   if (withText && pass === 'validated-model-repair') schema.required.push('labelReadings')
   delete schema.properties.vision
   delete schema.properties.sourceText
+  if (pass !== 'source-completeness-audit') delete schema.properties.sourceAuditFindings
+  if (pass !== 'source-architectural-interpretation') delete schema.properties.architecturalFeatures
+  if (pass !== 'source-feature-inventory') delete schema.properties.sourceFeatureInventory
   // Removal operations are synthesized by the server from reviewed rejection evidence.
   delete schema.properties.candidates.items.properties.action
   schema.properties.candidates.items.properties.furnitureType = { type: 'string', enum: [...furnitureTypes] }
@@ -21,9 +24,15 @@ export function responseSchema(
   if (pass === 'validated-model-repair')
     schema.required = [...new Set([...schema.required, 'architecturalRequirements'])]
   if (
-    ['global-understanding', 'consistency', 'architecture-completion', 'native-measurement-audit'].includes(
-      pass,
-    )
+    [
+      'global-understanding',
+      'consistency',
+      'architecture-completion',
+      'native-measurement-audit',
+      'source-completeness-audit',
+      'source-feature-inventory',
+      'source-architectural-interpretation',
+    ].includes(pass)
   ) {
     schema.properties.candidates = {
       type: 'array',
@@ -40,6 +49,54 @@ export function responseSchema(
       schema.properties.dispositions.items.properties.candidateId = { type: 'string', enum: measurementIds }
     delete schema.properties.understanding
   }
+  if (pass === 'source-completeness-audit') {
+    schema.properties = {
+      coordinatesVersion: schema.properties.coordinatesVersion,
+      coordinateSystem: schema.properties.coordinateSystem,
+      candidates: schema.properties.candidates,
+      warnings: schema.properties.warnings,
+      sourceAuditFindings: schema.properties.sourceAuditFindings,
+    }
+    schema.required = [
+      'coordinatesVersion',
+      'coordinateSystem',
+      'candidates',
+      'warnings',
+      'sourceAuditFindings',
+    ]
+  }
+  if (pass === 'source-architectural-interpretation') {
+    schema.properties = {
+      coordinatesVersion: schema.properties.coordinatesVersion,
+      coordinateSystem: schema.properties.coordinateSystem,
+      candidates: schema.properties.candidates,
+      warnings: schema.properties.warnings,
+      architecturalFeatures: schema.properties.architecturalFeatures,
+    }
+    schema.required = [
+      'coordinatesVersion',
+      'coordinateSystem',
+      'candidates',
+      'warnings',
+      'architecturalFeatures',
+    ]
+  }
+  if (pass === 'source-feature-inventory') {
+    schema.properties = {
+      coordinatesVersion: schema.properties.coordinatesVersion,
+      coordinateSystem: schema.properties.coordinateSystem,
+      candidates: schema.properties.candidates,
+      warnings: schema.properties.warnings,
+      sourceFeatureInventory: schema.properties.sourceFeatureInventory,
+    }
+    schema.required = [
+      'coordinatesVersion',
+      'coordinateSystem',
+      'candidates',
+      'warnings',
+      'sourceFeatureInventory',
+    ]
+  }
   const compact = (value: any): any => {
     if (Array.isArray(value)) return value.map(compact)
     if (!value || typeof value !== 'object') return value
@@ -55,9 +112,17 @@ export function responseSchema(
     return result
   }
   const result = compact(schema)
-  result.properties.labelReadings = labelReadingGeneration
-  result.properties.architecturalRequirements = architecturalWireSchema(
-    result.properties.architecturalRequirements,
-  )
+  if (
+    ![
+      'source-completeness-audit',
+      'source-architectural-interpretation',
+      'source-feature-inventory',
+    ].includes(pass)
+  ) {
+    result.properties.labelReadings = labelReadingGeneration
+    result.properties.architecturalRequirements = architecturalWireSchema(
+      result.properties.architecturalRequirements,
+    )
+  }
   return result
 }

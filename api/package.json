@@ -20,6 +20,8 @@
     "check:startup": "bun scripts/check-startup.ts",
     "check:storage": "bun scripts/check-storage.ts",
     "check:ai": "bun scripts/check-ai.ts",
+    "reference:floor-plan": "bun scripts/reference-floor-plan-regression.ts",
+    "reference:floor-plan:live": "bun scripts/reference-floor-plan-live.ts",
     "verify": "bun run check:lines && bun run typecheck && bun run test"
   },
   "dependencies": {

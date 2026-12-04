@@ -5,6 +5,7 @@ import { authorize } from '../../security/permissions'
 import { ApiError } from '../../security/errors'
 import { commitInTransaction } from '../projects/operations'
 import { assistantEvent } from './events'
+import { releaseOperationCreditTx } from '../billing/credits'
 export async function ownedRun(db: Database, actor: Actor, projectId: string, id: string) {
   await authorize(db, actor, projectId)
   const [run] =
@@ -55,6 +56,7 @@ export async function cancelAssistant(db: Database, actor: Actor, projectId: str
     const status = run.status === 'ready' ? 'discarded' : 'cancelled'
     await tx`UPDATE assistant_runs SET status=${status},progress=${status === 'discarded' ? 'Proposal discarded' : 'Request cancelled'} WHERE id=${id} AND status<>'applied'`
     await tx`UPDATE jobs SET status='cancelled',completed_at=now() WHERE id=${id} AND status IN ('queued','running')`
+    await releaseOperationCreditTx(tx, 'job', id)
     await assistantEvent(
       tx,
       projectId,

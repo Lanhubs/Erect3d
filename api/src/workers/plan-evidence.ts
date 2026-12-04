@@ -12,6 +12,7 @@ import { readSourceText } from './source-text'
 import { analysisProgress } from './analysis-progress'
 import { assertLease } from '../jobs/lease'
 import { readVectorEvidence, type VectorEvidence } from './vector-evidence'
+import { ProviderFailure } from '../modules/ai/provider'
 
 /** The list the interpreter reads is trimmed to this many candidates. */
 export const candidateBudget = 2000
@@ -25,6 +26,7 @@ export function mergeVectorCandidates(
   vector: Candidate[],
   budget = candidateBudget,
 ): Candidate[] {
+  if (vector.length > budget) throw new ProviderFailure('AI_TOO_MANY_CANDIDATES', false)
   if (!vector.length) return measured.slice(0, budget)
   const room = Math.max(0, budget - vector.length)
   return [...measured.slice(0, room), ...vector]
@@ -69,9 +71,23 @@ export async function readPlanEvidence(
     sourceAssetId ? readVectorEvidence(db, sourceAssetId) : undefined,
   ])
   const evidence: VectorEvidence | undefined = vector
+  const candidates = mergeVectorCandidates(measurements?.candidates || [], evidence?.candidates || []),
+    omittedByMerge = Math.max(
+      0,
+      (measurements?.candidates?.length || 0) + (evidence?.candidates.length || 0) - candidates.length,
+    )
   return {
     ...measurements!,
-    candidates: mergeVectorCandidates(measurements?.candidates || [], evidence?.candidates || []),
+    candidates,
+    ...(measurements?.report
+      ? {
+          report: {
+            ...measurements.report,
+            candidateEvidenceOmitted:
+              (measurements.report.candidateEvidenceOmitted || 0) + omittedByMerge,
+          },
+        }
+      : {}),
     sourceText,
     ...(evidence ? { vector: evidence } : {}),
   }
@@ -80,14 +96,23 @@ export function withPlanContext(
   provider: PlanIntelligenceProvider,
   project: Project | undefined,
   levelId: string,
-  evidence: { sourceText?: SourceText; vector?: VectorEvidence } = {},
+  evidence: {
+    sourceText?: SourceText
+    vector?: VectorEvidence
+    preprocessedImage?: { bytes: Uint8Array; mime: string }
+  } = {},
 ): PlanIntelligenceProvider {
-  const { sourceText, vector } = evidence,
+  const { sourceText, vector, preprocessedImage } = evidence,
     contextual = withLevelContext(provider, project, levelId)
   return {
     async interpret(input, signal) {
       const response = await contextual.interpret(
-        { ...input, sourceText, ...(vector ? { vectorGeometry: vector.geometry } : {}) },
+        {
+          ...input,
+          sourceText,
+          ...(vector ? { vectorGeometry: vector.geometry } : {}),
+          ...(preprocessedImage ? { preprocessedImage } : {}),
+        },
         signal,
       )
       return {

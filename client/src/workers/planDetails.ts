@@ -43,7 +43,7 @@ export function scanPlanDetails(
       for (let next = index + 1; next < lines.length; next++) {
         const line = lines[next],
           prior = lines[group.at(-1)!]
-        if (line.fixed - prior.fixed > Math.max(8, size * 0.015)) break
+        if (line.fixed - prior.fixed > Math.max(8, size * 0.03)) break
         if (
           line.fixed - prior.fixed < 1.5 ||
           Math.abs(seed.start - line.start) > 3 ||

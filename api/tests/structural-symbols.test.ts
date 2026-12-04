@@ -17,6 +17,7 @@ const symbol: Candidate = {
   confidence: 0.75,
   evidence: 'Repeated line pattern, awaiting interpretation',
   uncertainties: [],
+  treadCount: 9,
   needsReview: true,
 }
 const compact = {
@@ -40,7 +41,12 @@ test('unconfirmed hatch-like stair and column symbols remain evidence and cannot
   expect(symbol.kind).toBe('stair')
   const approved = expandReconstruction({ ...compact, detailRefs: [symbol.id] }, [symbol, column])
   expect(approved.candidates).toHaveLength(1)
-  expect(approved.candidates[0]).toMatchObject({ id: symbol.id, kind: 'stair', points: ring })
+  expect(approved.candidates[0]).toMatchObject({
+    id: symbol.id,
+    kind: 'stair',
+    points: ring,
+    treadCount: 9,
+  })
   expect(classifiedMeasurements([symbol, column], [approved]).map((candidate) => candidate.kind)).toEqual([
     'stair',
     'unknown',

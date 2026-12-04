@@ -1,4 +1,6 @@
 import type { Candidate, Intelligence } from '../../../api/src/contracts/analysis'
+import type { FeatureInventoryEntry, FeatureReview } from '../../../api/src/contracts/feature-inventory'
+import type { ArchitecturalFeature } from '../../../api/src/contracts/architectural-feature'
 import { buildableCandidates } from '../../../api/src/modules/plan-analysis/quality'
 import type { Project } from '../domain/types'
 export type Analysis = {
@@ -9,6 +11,8 @@ export type Analysis = {
   progress?: { completed: string[]; stages: string[]; current: string }
   result?: {
     proposal: Intelligence
+    featureInventory?: FeatureInventoryEntry[]
+    sourceFeatureInventory?: ArchitecturalFeature[]
     quality?: { status: string; issues: { code: string; message: string; severity: string }[] }
   }
 }
@@ -18,14 +22,30 @@ export type Acceptance = {
   candidateIds: string[]
   edits: Candidate[]
   allowConfirmedIds?: string[]
+  featureReviews?: FeatureReview[]
   designIds?: string[]
   replaceLevel?: boolean
   rejected?: boolean
   before?: Project
   historyRecorded?: boolean
 }
+export type ServerPreviewRequest = {
+  analysisId: string
+  baseRevision: number
+  candidateIds: string[]
+  edits: Candidate[]
+  allowConfirmedIds: string[]
+  featureReviews?: FeatureReview[]
+  designIds: string[]
+  replaceLevel: boolean
+}
 /** The two server findings that mean a reconstruction is thinner than the model it replaces. */
 export const detailLossCodes = ['DETAIL_REGRESSION', 'SOURCE_DETAIL_INCOMPLETE']
+export const reviewBeforeAutoApplyCodes = [
+  ...detailLossCodes,
+  'ARCHITECTURAL_FEATURE_UNRESOLVED',
+  'SOURCE_FEATURE_AUDIT_UNAVAILABLE',
+]
 
 /** A result that cannot be applied safely has to say so in the same words the progress panel uses. */
 export function reconstructionAdvice(result: Analysis): string | undefined {
@@ -34,6 +54,11 @@ export function reconstructionAdvice(result: Analysis): string | undefined {
   if (blocking) return `Needs correction: ${blocking.message}. Nothing from this result has been applied.`
   if (result.result?.quality?.issues.some((issue) => detailLossCodes.includes(issue.code)))
     return 'Review needed: this reconstruction omits detail from the current model. Nothing from this result has been applied.'
+  const unresolved = result.result?.quality?.issues.find(
+    (issue) => issue.code === 'ARCHITECTURAL_FEATURE_UNRESOLVED',
+  )
+  if (unresolved)
+    return `Review needed: ${unresolved.message} Nothing from this result has been applied.`
   return undefined
 }
 
@@ -80,6 +105,7 @@ export const acceptanceInput = (input: {
   candidates: Candidate[]
   selected: Set<string>
   allowConfirmed: Set<string>
+  featureReviews: Map<string, FeatureReview>
   selectedDesigns: Set<string>
   replaceLevel: boolean
   before: Project
@@ -90,6 +116,7 @@ export const acceptanceInput = (input: {
   replaceLevel: input.replaceLevel,
   edits: input.candidates.filter((candidate) => input.selected.has(candidate.id)),
   allowConfirmedIds: [...input.allowConfirmed],
+  featureReviews: [...input.featureReviews.values()],
   designIds: [...input.selectedDesigns],
   before: input.before,
 })
@@ -105,6 +132,7 @@ export function blocksAcceptance(input: {
   designCount: number
   rebuilding: boolean
   replaceLevel: boolean
+  featureReviews?: Map<string, FeatureReview>
 }) {
   const { busy, readOnly, analysis, acceptance, previewValid, selectedCount, designCount } = input
   return Boolean(
@@ -115,7 +143,10 @@ export function blocksAcceptance(input: {
     (!selectedCount && !designCount) ||
     selectedCount > 1000 ||
     Boolean(acceptance?.rejected) ||
-    (input.rebuilding && !input.replaceLevel && !acceptance),
+    (input.rebuilding && !input.replaceLevel && !acceptance) ||
+    [...(input.featureReviews?.values() || [])].some(
+      (review) => review.decision === 'modify' && !review.note?.trim(),
+    ),
   )
 }
 

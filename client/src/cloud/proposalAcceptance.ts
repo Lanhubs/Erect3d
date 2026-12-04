@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { Candidate } from '../../../api/src/contracts/analysis'
+import type { FeatureReview } from '../../../api/src/contracts/feature-inventory'
 import { RemoteError } from '../../../api/client'
 import { api } from './api'
 import { putTask } from './cache'
@@ -25,6 +26,7 @@ export async function applyProposal(input: {
   candidates: Candidate[]
   selected: Set<string>
   allowConfirmed: Set<string>
+  featureReviews: Map<string, FeatureReview>
   selectedDesigns: Set<string>
   replaceLevel: boolean
   backend: boolean
@@ -40,6 +42,7 @@ export async function applyProposal(input: {
     candidates,
     selected,
     allowConfirmed,
+    featureReviews,
     selectedDesigns,
     replaceLevel,
     backend,
@@ -63,6 +66,7 @@ export async function applyProposal(input: {
       candidates,
       selected,
       allowConfirmed,
+      featureReviews,
       selectedDesigns,
       replaceLevel,
       before: structuredClone(useProject.getState().project!),
@@ -78,6 +82,7 @@ export async function applyProposal(input: {
       candidateIds: pending.candidateIds,
       edits: pending.edits,
       allowConfirmedIds: pending.allowConfirmedIds || [],
+      featureReviews: pending.featureReviews || [],
       designIds: pending.designIds || [],
       replaceLevel: pending.replaceLevel || false,
     })

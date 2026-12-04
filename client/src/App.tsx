@@ -34,6 +34,7 @@ function App() {
         projects={[]}
         onStartDesigning={() => navigate('/projects')}
         onOpenWorkspace={() => navigate('/projects')}
+        onChoosePlan={(planId) => navigate(`/subscribe/${planId}`)}
       />
     )
   return (

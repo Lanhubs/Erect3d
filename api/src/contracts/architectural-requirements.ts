@@ -8,6 +8,7 @@ const base = {
   id,
   name: z.string().min(1).max(200),
   boundaryId: id.optional(),
+  relatedFeatureIds: z.array(id).max(100).optional(),
   origin: z.enum(['detected', 'inferred', 'design-proposal']),
   evidence: z.string().min(1).max(2000),
   assumptions: z.array(z.string().min(1).max(500)).max(20).optional(),

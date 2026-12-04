@@ -3,7 +3,7 @@ import type { Database } from '../../db/connection'
 import { ApiError } from '../../security/errors'
 import { newId } from '../../security/tokens'
 
-export type PaidPlanId = 'personal' | 'premium'
+export type PaidPlanId = 'personal' | 'plus' | 'premium'
 export type MeteredOperation = 'interpret' | 'create' | 'guide_ai' | 'guide_snapshot'
 export type CreditSource = { bucket: 'introductory' | 'ai' | 'guide'; action?: 'interpret' | 'create' }
 export type PaidPlan = {
@@ -24,9 +24,17 @@ export const PAID_PLANS: Record<PaidPlanId, PaidPlan> = {
     monthlyAiCredits: 15,
     monthlyGuideCredits: 1,
   },
+  plus: {
+    id: 'plus',
+    name: 'Plus',
+    currency: 'NGN',
+    priceNgn: 9500,
+    monthlyAiCredits: 35,
+    monthlyGuideCredits: 2,
+  },
   premium: {
     id: 'premium',
-    name: 'Premium',
+    name: 'Professional',
     currency: 'NGN',
     priceNgn: 15000,
     monthlyAiCredits: 60,
@@ -80,7 +88,7 @@ export async function reserveOperationCredit(
     throw new ApiError(
       402,
       'SUBSCRIPTION_REQUIRED',
-      'Your free introductory AI allowance is used. Upgrade to Personal (₦5,000/mo) or Premium (₦15,000/mo) to continue.',
+      'Your free introductory AI allowance is used. Choose a paid plan to continue.',
       { requiredUpgrade: true, operation },
     )
   }
@@ -94,7 +102,7 @@ export async function reserveOperationCredit(
   throw new ApiError(
     402,
     'SUBSCRIPTION_REQUIRED',
-    'Construction Guide generation requires an active Personal (1/mo) or Premium (4/mo) subscription with available guide credits.',
+    'Construction Guide generation requires an active subscription with available guide credits.',
     { requiredUpgrade: true, operation },
   )
 }

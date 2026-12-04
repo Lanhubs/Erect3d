@@ -6,6 +6,7 @@ import { ProviderFailure } from '../src/modules/ai/provider'
 import { Worker } from '../src/workers/runner'
 import { claim, complete, enqueue, fail, renew } from '../src/jobs/queue'
 import { loadDocument } from '../src/modules/projects/documents'
+import { reviewFeatureLifecycle } from './feature-review-integration'
 class FakeProvider implements PlanIntelligenceProvider {
   calls = 0
   async interpret(_input: IntelligenceInput, _signal: AbortSignal) {
@@ -205,11 +206,8 @@ test('cloud analysis is cached, remains a proposal, and only accepted candidates
   const cached = await (await request(h.app, owner, `/projects/${project.id}/analysis`, 'POST', input)).json()
   expect(cached.analysisId).toBe(analysisId)
   expect(cached.cached).toBe(true)
-  const review = { operationId: crypto.randomUUID(), baseRevision: 0, candidateIds: ['wall-evidence'] }
-  const accepted = await request(h.app, owner, `/analysis/${analysisId}/accept`, 'POST', review)
-  expect(accepted.status).toBe(200)
+  await reviewFeatureLifecycle({ db: h.db, app: h.app, owner, analysisId, sourceId, levelId: level.id })
   expect((await loadDocument(h.db, project.id)).document.buildings[0].levels[0].walls).toHaveLength(2)
-  expect((await request(h.app, owner, `/analysis/${analysisId}/accept`, 'POST', review)).status).toBe(200)
   expect((await request(h.app, outsider, `/analysis/${analysisId}`)).status).toBe(404)
 }, 15000)
 test('SKIP LOCKED leases prevent duplicate completion and cancellation rejects late workers', async () => {

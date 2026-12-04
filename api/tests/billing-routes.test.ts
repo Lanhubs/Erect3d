@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { billingRoutes } from '../src/modules/billing/routes'
 import { PAID_PLANS } from '../src/modules/billing/credits'
+import { sessionGuard } from '../src/middleware/auth'
 import type { Config } from '../src/config/env'
 import type { Database } from '../src/db/connection'
 import { ApiError } from '../src/security/errors'
@@ -21,6 +22,7 @@ const baseConfig: Config = {
   BACHS_API_KEY: 'sk_test_abc123',
   BACHS_WEBHOOK_SECRET: 'whsec_test',
   BACHS_PRODUCT_PERSONAL: 'prod_personal',
+  BACHS_PRODUCT_PLUS: 'prod_plus',
   BACHS_PRODUCT_PREMIUM: 'prod_premium',
   LOG_LEVEL: 'info',
 } as Config
@@ -108,18 +110,29 @@ function testApp(db: Database, config: Config, createCheckout?: unknown) {
 }
 
 describe('/plans', () => {
-  test('returns personal and premium plans with NGN pricing', async () => {
+  test('returns all three plans with NGN pricing', async () => {
     const app = testApp({} as unknown as Database, baseConfig)
     const res = await app.request('/api/v1/billing/plans')
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.provider).toBe('bachs')
     expect(body.currency).toBe('NGN')
-    expect(body.plans).toHaveLength(2)
+    expect(body.plans).toHaveLength(3)
     expect(body.plans[0].id).toBe('personal')
     expect(body.plans[0].priceNgn).toBe(5000)
-    expect(body.plans[1].id).toBe('premium')
-    expect(body.plans[1].priceNgn).toBe(15000)
+    expect(body.plans[1]).toMatchObject({ id: 'plus', priceNgn: 9500, monthlyAiCredits: 35, monthlyGuideCredits: 2 })
+    expect(body.plans[2]).toMatchObject({ id: 'premium', name: 'Professional', priceNgn: 15000 })
+  })
+
+  test('plan catalog is available before a user signs in', async () => {
+    const app = new Hono()
+    app.use('*', sessionGuard((() => {
+      throw new Error('Public plan lookup must not query an account session')
+    }) as unknown as Database, baseConfig))
+    app.route('/api/v1/billing', billingRoutes({} as Database, baseConfig))
+    const res = await app.request('/api/v1/billing/plans')
+    expect(res.status).toBe(200)
+    expect((await res.json()).plans).toHaveLength(3)
   })
 })
 
@@ -150,6 +163,29 @@ describe('/checkout', () => {
     expect(payment.status).toBe('pending')
     expect(payment.amount_ngn).toBe(5000)
     expect(payment.checkout_id).toBe(checkoutId)
+  })
+
+  test('routes Plus checkout through the backend-authoritative BACHS plan price', async () => {
+    const { db, payments } = fakeDb(),
+      app = testApp(
+        db,
+        baseConfig,
+        async () => ({
+          checkout_id: 'chk_plus',
+          checkout_url: 'https://bachs.io/checkout/chk_plus',
+        }),
+      ),
+      res = await app.request('/api/v1/billing/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: 'plus' }),
+      })
+    expect(res.status).toBe(201)
+    expect([...payments.values()][0]).toMatchObject({
+      plan_id: 'plus',
+      amount_ngn: 9500,
+      status: 'pending',
+    })
   })
 
   test('rejects checkout for an unknown plan with 422', async () => {

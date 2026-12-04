@@ -95,7 +95,13 @@ test('AI proposals preserve review and uncertainty and optional furniture stays 
   }
   expect(reconcile([], [proposal], 'structure').candidates).toHaveLength(1)
   expect(intelligenceSchema.safeParse({ ...proposal, coordinatesVersion: 2 }).success).toBe(false)
-  expect(analysisPasses('structure', false)).toEqual(['global-understanding', 'structure', 'openings'])
+  expect(analysisPasses('structure', false)).toEqual([
+    'source-feature-inventory',
+    'global-understanding',
+    'structure',
+    'openings',
+    'source-architectural-interpretation',
+  ])
   expect(
     imageToWorld({ x: 0.5, y: 0.25 }, 1000, 800, {
       calibration: { a: { x: 0, z: 0 }, b: { x: 1, z: 0 }, knownMetres: 1, metresPerPixel: 0.01 },

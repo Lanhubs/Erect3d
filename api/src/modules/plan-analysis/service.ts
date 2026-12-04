@@ -12,6 +12,7 @@ import { promptVersion } from '../ai/gemini'
 import { loadDocument } from '../projects/documents'
 import { captureContext } from './model-context'
 import { isRasterMime } from '../../../../client/src/domain/sourceMime'
+import { billingEnforced, reserveOperationCredit } from '../billing/credits'
 
 export async function requestAnalysis(
   db: Database,
@@ -139,6 +140,8 @@ export async function requestAnalysis(
     if (usage.count >= config.AI_DAILY_LIMIT)
       throw new ApiError(429, 'AI_QUOTA', 'Your daily cloud analysis allowance is used')
     const id = await enqueue(tx, actor, projectId, 'plan.analyze', payload, requestId)
+    if (billingEnforced(config))
+      await reserveOperationCredit(tx, actor.id, 'interpret', 'job', id)
     if (
       input.options.engine === 'backend' &&
       input.options.purpose === 'rebuild' &&

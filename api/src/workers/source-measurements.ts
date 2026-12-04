@@ -7,6 +7,8 @@ import { coveredStroke } from './covered-stroke'
 import { respectMeasurementFootprint } from './measurement-footprint'
 import { inSourceRegion } from './source-region'
 import { neutralInk } from './neutral-ink'
+import { makePreprocessedImage } from './preprocessed-image'
+import { appendDashedCandidates } from './dashed-measurements'
 export async function measureReconstructionSource(
   backend: boolean,
   bytes: Uint8Array,
@@ -35,6 +37,10 @@ export async function measureSource(bytes: Uint8Array, region?: SourceRegion) {
     sourceHeight = height || info.height
   const ink = neutralInk(data, info.width, info.height),
     pixels = ink.pixels
+  const preprocessedImage =
+    ink.suppressed > 0 && !region
+      ? await makePreprocessedImage(pixels, info.width, info.height)
+      : undefined
   const result = await analyzePlan(pixels, info.width, info.height)
   const point = (x: number, y: number) => ({
     x: Math.max(0, Math.min(1, (left + x) / sourceWidth)),
@@ -97,8 +103,18 @@ export async function measureSource(bytes: Uint8Array, region?: SourceRegion) {
       points: item.polygon.map((p) => point(p.x, p.z)),
       evidence: item.evidence,
       confidence: item.confidence,
+      treadCount: item.treadCount,
+      ...(item.kind === 'stair'
+        ? {
+            uncertainties: [
+              'Flight direction and any landing or turn require review against the source drawing.',
+              'The destination level and vertical opening are not established by this measurement.',
+            ],
+          }
+        : {}),
     }),
   )
+  appendDashedCandidates(candidates, result.dashedLines, point, base)
   // Cover the complete sheet, rather than taking the first noisy horizontal features.
   const cells = new Map<string, typeof result.features>()
   for (const feature of result.features) {
@@ -124,8 +140,10 @@ export async function measureSource(bytes: Uint8Array, region?: SourceRegion) {
         evidence: `Measured thin ${feature.kind} line; may be opening, court marking, furniture or annotation`,
       })
     }
+  const retainedCandidateCount = Math.min(candidates.length, 2000)
   return {
-    candidates: candidates.slice(0, 2000),
+    candidates: candidates.slice(0, retainedCandidateCount),
+    ...(preprocessedImage ? { preprocessedImage } : {}),
     complex: result.features.length > 600 || result.candidates.length > 100,
     report: {
       width: sourceWidth,
@@ -137,6 +155,7 @@ export async function measureSource(bytes: Uint8Array, region?: SourceRegion) {
       features: result.features.length,
       details: result.details.length,
       suppressedColourFillPixels: ink.suppressed,
+      candidateEvidenceOmitted: candidates.length - retainedCandidateCount,
     },
   }
 }

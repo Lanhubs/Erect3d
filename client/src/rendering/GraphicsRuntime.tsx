@@ -32,6 +32,8 @@ export function GraphicsRuntime({
   onResolution,
   onPrepared,
   onFailure,
+  onRendered,
+  renderKey,
   fixedDpr,
   levelCount = 1,
   sampleAll = false,
@@ -43,6 +45,8 @@ export function GraphicsRuntime({
   onResolution?: (dpr: number) => void
   onPrepared?: () => void
   onFailure?: () => void
+  onRendered?: () => void
+  renderKey?: object
   fixedDpr?: number
   levelCount?: number
   sampleAll?: boolean
@@ -180,7 +184,12 @@ export function GraphicsRuntime({
           onPrepared={onPrepared}
           onFailure={onFailure}
         >
-          <PresentationPipeline enabled={!skip.has('presentation')} onFailure={onFailure} />
+          <PresentationPipeline
+            enabled={!skip.has('presentation')}
+            onFailure={onFailure}
+            onRendered={onRendered}
+            renderKey={renderKey}
+          />
           {children}
         </GraphicsPreparation>
       </RenderResourceScope>

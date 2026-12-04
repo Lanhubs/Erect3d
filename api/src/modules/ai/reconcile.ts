@@ -143,6 +143,21 @@ export function reconcile(
     coordinateSystem: 'normalized-image-top-left',
     candidates: [...map.values()],
     warnings: [...warnings, ...proposals.flatMap((item) => item.warnings)].slice(0, 100),
+    architecturalFeatures: [
+      ...new Map(
+        proposals
+          .flatMap((item) => item.architecturalFeatures || [])
+          .map((feature) => [
+            feature.id,
+            {
+              ...feature,
+              representedCandidateIds: [
+                ...new Set(feature.representedCandidateIds.map(resolve)),
+              ],
+            },
+          ]),
+      ).values(),
+    ].slice(0, 500),
     understanding: understanding
       ? {
           ...understanding,
@@ -170,6 +185,13 @@ export function reconcile(
       : undefined,
     vision: proposals.find((item) => item.vision)?.vision,
     dispositions: [...decisions.values()].slice(0, 2000),
+    sourceAuditFindings: proposals
+      .flatMap((item) => item.sourceAuditFindings || [])
+      .slice(0, 100)
+      .map((finding) => ({
+        ...finding,
+        relatedFeatureIds: [...new Set(finding.relatedFeatureIds.map(resolve).filter((id) => ids.has(id)))],
+      })),
     designs: proposals.flatMap((item) => item.designs || []).slice(0, 20),
   }
 }

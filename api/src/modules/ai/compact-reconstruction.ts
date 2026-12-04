@@ -125,6 +125,7 @@ export const compactReconstruction = z
             ...entity,
             stairForm: z.enum(['straight', 'L', 'U']).optional(),
             reverse: z.boolean().optional(),
+            treadCount: z.number().int().positive().max(500).optional(),
           })
           .strict(),
       )
@@ -253,26 +254,6 @@ export function compactMeasurements(items: Candidate[]) {
       ...item.points.flatMap(({ x, y }) => [short(x), short(y)]),
       short(item.thickness || 0),
     ])
-}
-// A bounded, spatially distributed set of native frame/leaf hints accompanies
-// the untouched image. These are evidence, never automatically erected lines.
-export function compactSourceFeatures(items: Candidate[]) {
-  const features = items.filter((item) => item.id.startsWith('cv_feature_'))
-  const swings = features.filter((item) => item.evidence.includes('swing')).slice(0, 128),
-    rest = features.filter((item) => !swings.includes(item)),
-    budget = 256 - swings.length
-  const selected = [
-    ...swings,
-    ...Array.from(
-      { length: Math.min(budget, rest.length) },
-      (_, i) => rest[Math.floor((i * rest.length) / Math.min(budget, rest.length))],
-    ),
-  ]
-  return selected.map((item) => [
-    item.id,
-    ...item.points.flatMap((p) => [Number(p.x.toFixed(6)), Number(p.y.toFixed(6))]),
-    item.evidence.includes('swing') ? 'swing' : 'thin-line',
-  ])
 }
 // Gemini accepts homogeneous numeric arrays; full tuple lengths are checked locally.
 export function compactReconstructionSchema(

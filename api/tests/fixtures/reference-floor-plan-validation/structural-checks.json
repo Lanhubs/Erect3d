@@ -1,0 +1,51 @@
+{
+  "ocrReady": true,
+  "requiredLabels": [
+    {
+      "label": "BATHROOM",
+      "passed": true
+    },
+    {
+      "label": "BEDROOM 3",
+      "passed": true
+    },
+    {
+      "label": "CLOSET",
+      "passed": true
+    },
+    {
+      "label": "KITCHEN",
+      "passed": true
+    },
+    {
+      "label": "LIVING ROOM",
+      "passed": true
+    },
+    {
+      "label": "DINING",
+      "passed": true
+    },
+    {
+      "label": "DECK",
+      "passed": true
+    },
+    {
+      "label": "MAIN ENTRY",
+      "passed": true
+    },
+    {
+      "label": "UP",
+      "passed": true
+    },
+    {
+      "label": "DN",
+      "passed": true
+    }
+  ],
+  "stair": {
+    "detected": true,
+    "treadCount": 9,
+    "footprintHasAtLeastFourPoints": true
+  },
+  "allCandidateEvidenceRetained": true
+}

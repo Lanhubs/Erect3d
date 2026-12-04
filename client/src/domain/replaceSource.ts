@@ -42,6 +42,8 @@ export function replaceSource(project: Project, document: SourceDocument, levelI
     ),
   )
   copy.sources = [...copy.sources.filter((item) => item.id !== previous || otherUses), document]
+  if (previous && !otherUses)
+    copy.featureDecisions = copy.featureDecisions?.filter((decision) => decision.sourceId !== previous)
   level.sourceId = document.id
   level.calibration = document.metresPerPixel
     ? calibrationFromMetresPerPixel(document.width, document.height, document.metresPerPixel)

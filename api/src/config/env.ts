@@ -51,6 +51,7 @@ const schema = z
     BACHS_API_KEY: optionalText,
     BACHS_WEBHOOK_SECRET: optionalText,
     BACHS_PRODUCT_PERSONAL: optionalText,
+    BACHS_PRODUCT_PLUS: optionalText,
     BACHS_PRODUCT_PREMIUM: optionalText,
     BILLING_ENFORCED: z.enum(['true', 'false']).optional(),
     MAX_UPLOAD_BYTES: z.coerce.number().int().positive().max(209715200).default(209715200),

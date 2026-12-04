@@ -4,11 +4,14 @@ import { LandingDemo } from './LandingDemo'
 import { ComparisonPreview } from './ComparisonPreview'
 import { CustomizationFeature } from './CustomizationFeature'
 import { ArchitecturalViewsPreview, WalkthroughPreview } from './LandingExperiencePreviews'
+import { PricingSection } from './PricingSection'
+import type { PricingPlan } from './pricing'
 
 type LandingPageProps = {
   projects: Project[]
   onStartDesigning: () => void
   onOpenWorkspace: () => void
+  onChoosePlan: (backendPlanId: PricingPlan['backendPlanId']) => void
 }
 
 const workflow = [
@@ -34,7 +37,12 @@ const workflow = [
   },
 ]
 
-export function LandingPage({ projects, onStartDesigning, onOpenWorkspace }: LandingPageProps) {
+export function LandingPage({
+  projects,
+  onStartDesigning,
+  onOpenWorkspace,
+  onChoosePlan,
+}: LandingPageProps) {
   const hasProjects = projects.length > 0
 
   return (
@@ -51,6 +59,7 @@ export function LandingPage({ projects, onStartDesigning, onOpenWorkspace }: Lan
           <a href="#product">Product</a>
           <a href="#how-it-works">How it works</a>
           <a href="#capabilities">Capabilities</a>
+          <a href="#pricing">Pricing</a>
         </nav>
 
         <div className="landing-actions">
@@ -257,6 +266,8 @@ export function LandingPage({ projects, onStartDesigning, onOpenWorkspace }: Lan
           </button>
         </section>
 
+        <PricingSection onChoosePlan={onChoosePlan} onStartDesigning={onStartDesigning} />
+
         <section className="final-cta">
           <p className="eyebrow">YOUR NEXT BUILDING CAN START WITH A LINE.</p>
           <h3>Create the plan. Shape the architecture. Step inside.</h3>
@@ -278,6 +289,7 @@ export function LandingPage({ projects, onStartDesigning, onOpenWorkspace }: Lan
           <a href="#product">Product</a>
           <a href="#how-it-works">How it works</a>
           <a href="#capabilities">Capabilities</a>
+          <a href="#pricing">Pricing</a>
         </nav>
       </footer>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { detailLossCodes, type Analysis } from './proposalReviewModel'
+import { reviewBeforeAutoApplyCodes, type Analysis } from './proposalReviewModel'
 /**
  * An unattended reconstruction applies itself once, and only while nothing about it needs a human:
  * a clean, ready, full rebuild with something selected.
@@ -21,7 +21,7 @@ export function useProposalAutoApply(input: {
       applied.current ||
       analysis?.status !== 'ready' ||
       analysis.result?.quality?.status === 'blocked' ||
-      analysis.result?.quality?.issues.some((issue) => detailLossCodes.includes(issue.code)) ||
+      analysis.result?.quality?.issues.some((issue) => reviewBeforeAutoApplyCodes.includes(issue.code)) ||
       !rebuilding ||
       !replaceLevel ||
       !selectedCount ||
@@ -30,5 +30,15 @@ export function useProposalAutoApply(input: {
       return
     applied.current = true
     apply()
-  }, [autoApply, analysis?.status, replaceLevel, selectedCount, readOnly])
+  }, [
+    autoApply,
+    analysis?.status,
+    analysis?.result?.quality?.status,
+    analysis?.result?.quality?.issues,
+    replaceLevel,
+    selectedCount,
+    readOnly,
+    rebuilding,
+    apply,
+  ])
 }

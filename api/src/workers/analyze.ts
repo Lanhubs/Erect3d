@@ -1,10 +1,8 @@
 import type { Database } from '../db/connection'
 import type { Config } from '../config/env'
 import type { Job } from '../jobs/queue'
-import type { ObjectStore } from '../storage/objects'
-import { requireStore, readStored } from '../storage/objects'
-import type { PlanIntelligenceProvider, IntelligenceResult } from '../modules/ai/provider'
-import { ProviderFailure, classifyFailure } from '../modules/ai/provider'
+import { requireStore, readStored, type ObjectStore } from '../storage/objects'
+import { ProviderFailure, classifyFailure, type PlanIntelligenceProvider, type IntelligenceResult } from '../modules/ai/provider'
 import { analysisJob, intelligenceSchema, type Intelligence } from '../contracts/analysis'
 import { parse } from '../contracts/http'
 import { requireValue, ApiError } from '../security/errors'
@@ -13,7 +11,6 @@ import { analysisPasses, reconcile } from '../modules/ai/reconcile'
 import { bytesHash } from '../modules/assets/validation'
 import { emit } from '../modules/audit/service'
 import { prepareAiImage } from './ai-image'
-import { enhanceProposal } from '../modules/ai/enhancement'
 import { sourceDocument, sourceDetails } from './source-document'
 import { reconstructionScale } from '../modules/plan-analysis/reconstruction-scale'
 import { modelQuality } from '../modules/plan-analysis/quality'
@@ -28,6 +25,8 @@ import { retainDetailWarning } from '../modules/plan-analysis/detail-regression'
 import { readDesignReference } from './design-reference'
 import { withPlanContext, readPlanEvidence } from './plan-evidence'
 import { reconstructionPlacement } from '../modules/plan-analysis/floor-placement'
+import { buildFinalFeatureInventory, clearsPassCandidates, sourceAuditContext } from './feature-audit'
+import { buildFinalProposal } from './final-proposal'
 export async function analyze(
   db: Database,
   config: Config,
@@ -87,6 +86,8 @@ export async function analyze(
   for (const pass of stages) {
     signal.throwIfAborted()
     const auditing = pass.startsWith('native-measurement-audit'),
+      featureAudit = pass === 'source-architectural-interpretation',
+      clearCandidates = clearsPassCandidates(pass),
       batch = Number(pass.split('-').at(-1)) - 1
     const measured = auditing
       ? measurements?.candidates
@@ -151,11 +152,11 @@ export async function analyze(
     }
     if (cached) {
       const proposal = parse(intelligenceSchema, cached.proposal)
-      if (['global-understanding', 'consistency', 'architecture-completion'].includes(pass)) {
+      if (clearCandidates) {
         proposal.candidates = []
         proposal.dispositions = []
       }
-      proposal.candidates = proposal.candidates.map(({ action, ...candidate }) => candidate)
+      proposal.candidates = proposal.candidates.map(({ action: _action, ...candidate }) => candidate)
       if (pass !== 'architecture-completion') proposal.designs = []
       proposals.push(auditing ? guardMeasurementAudit(proposal, measured, auditBaseline) : proposal)
       continue
@@ -194,6 +195,8 @@ export async function analyze(
                 .calibration
             : input.calibration,
           understanding: proposals.find((item) => item.understanding)?.understanding,
+          ...(featureAudit ? sourceAuditContext(proposals) : {}),
+          sourceFeatureInventory: proposals.find((item) => item.sourceFeatureInventory)?.sourceFeatureInventory,
           designMode: input.options.designMode,
           designReference: ['global-understanding', 'reconstruct-model'].includes(pass)
             ? designReference
@@ -207,11 +210,11 @@ export async function analyze(
         timeout,
       )
       proposal = parse(intelligenceSchema, response.proposal)
-      if (['global-understanding', 'consistency', 'architecture-completion'].includes(pass)) {
+      if (clearCandidates) {
         proposal.candidates = []
         proposal.dispositions = []
       }
-      proposal.candidates = proposal.candidates.map(({ action, ...candidate }) => candidate)
+      proposal.candidates = proposal.candidates.map(({ action: _action, ...candidate }) => candidate)
       if (pass !== 'architecture-completion') proposal.designs = []
     } catch (error) {
       const failure =
@@ -239,36 +242,17 @@ export async function analyze(
     proposals.push(auditing ? guardMeasurementAudit(proposal, measured, auditBaseline) : proposal)
   }
   const effective = reconstructionScale(input, proposals[0], asset.metadata.width, asset.metadata.height)
-  const reconciled = reconcile(
-    backend
-      ? [
-          ...(auditBaseline?.candidates || []),
-          ...classifiedMeasurements(measurements?.candidates || [], proposals, asset.metadata),
-        ]
-      : input.options.purpose === 'enhance'
-        ? []
-        : input.deterministicCandidates,
+  let proposal = await buildFinalProposal({
+    input,
     proposals,
-    input.options.mode,
-    {
-      width: asset.metadata.width,
-      height: asset.metadata.height,
-      metresPerPixel: effective.calibration.metresPerPixel,
-    },
-    rebuilding ? [] : input.context?.candidates,
-  )
-  let proposal = rebuilding
-    ? {
-        ...reconciled,
-        candidates: reconciled.candidates.map(({ targetId, action, confirmedFields, ...item }) => item),
-      }
-    : enhanceProposal(reconciled, input.context?.candidates || [])
-  if (backend && rebuilding)
-    proposal = alignOpeningHosts(
-      await sourceEnvelope(proposal, bytes),
-      asset.metadata.width,
-      asset.metadata.height,
-    )
+    backend,
+    rebuilding,
+    asset,
+    measurements,
+    metresPerPixel: effective.calibration.metresPerPixel,
+    auditBaseline,
+    bytes,
+  })
   if (backend && rebuilding && !proposal.candidates.some((item) => item.kind === 'wall'))
     throw new ProviderFailure('AI_NO_STRUCTURE', false)
   let quality = modelQuality(proposal, undefined, undefined, input.calibration.method === 'manual')
@@ -319,12 +303,27 @@ export async function analyze(
     throw new ProviderFailure('AI_NO_STRUCTURE', false)
   if (current && rebuilding)
     quality = retainDetailWarning(current.document, input, proposal, quality, measurements?.report)
-  const models = await db`SELECT DISTINCT model FROM ai_calls WHERE analysis_id=${job.id} ORDER BY model`
-  const reused =
-    await db`SELECT pass,usage->>'reusedFromAnalysisId' AS "analysisId" FROM analysis_passes WHERE analysis_id=${job.id} AND usage ? 'reusedFromAnalysisId' ORDER BY pass`
+  const inventory = buildFinalFeatureInventory({
+    input,
+    job,
+    current,
+    proposal,
+    measurements,
+    asset,
+    metresPerPixel: effective.calibration.metresPerPixel,
+    quality,
+    proposals,
+    contextCandidates: input.context?.candidates,
+  })
+  const models = await db`SELECT DISTINCT model FROM ai_calls WHERE analysis_id=${job.id} ORDER BY model`,
+    reused =
+      await db`SELECT pass,usage->>'reusedFromAnalysisId' AS "analysisId" FROM analysis_passes WHERE analysis_id=${job.id} AND usage ? 'reusedFromAnalysisId' ORDER BY pass`
+  const sourceFeatureInventory = proposals.find((item) => item.sourceFeatureInventory)?.sourceFeatureInventory
   const result = {
     proposal,
     quality,
+    ...(sourceFeatureInventory ? { sourceFeatureInventory } : {}),
+    ...(inventory ? { featureInventory: inventory } : {}),
     calibration: (current
       ? reconstructionPlacement(current.document, input, proposal, asset.metadata).input
       : reconstructionScale(input, proposal, asset.metadata.width, asset.metadata.height)

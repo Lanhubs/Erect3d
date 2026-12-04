@@ -17,10 +17,13 @@ const groups = {
 function normalizeSystem(system: any) {
   if (!system || typeof system !== 'object') return system
   const { depth: topDepth, thickness: topThickness, spacing: topSpacing, ...item } = system
-  const p = item.parameters ? { ...item.parameters } : { height: 2.8 }
+  const p = item.parameters ? { ...item.parameters } : {}
   if (item.kind === 'articulation') {
     let profile = item.profile || p.profile
     delete p.profile
+    if (p.depth === undefined && topDepth !== undefined) p.depth = topDepth
+    if (p.thickness === undefined && topThickness !== undefined) p.thickness = topThickness
+    if (p.spacing === undefined && topSpacing !== undefined) p.spacing = topSpacing
     if (!articulationProfiles.includes(profile)) {
       const text = `${item.name || ''} ${item.evidence || ''} ${item.id || ''} ${profile || ''}`.toLowerCase()
       if (/balcon/i.test(text)) profile = 'balcony'
@@ -35,45 +38,12 @@ function normalizeSystem(system: any) {
       else if (/portal/i.test(text)) profile = 'portal'
       else if (/arch/i.test(text)) profile = 'arch'
       else if (/cladding|facade|skin/i.test(text)) profile = 'cladding'
-      else profile = 'canopy'
     }
-    const defaultDepth = profile === 'fins' ? 0.3 : profile === 'balcony' || profile === 'veranda' ? 1.5 : 1.0
-    const defaultThickness = profile === 'fins' ? 0.08 : 0.18
-    const defaultSpacing = profile === 'fins' ? 0.6 : 1.0
-    p.height = typeof p.height === 'number' && p.height > 0 ? p.height : 2.8
-    p.depth =
-      typeof p.depth === 'number' && p.depth > 0
-        ? p.depth
-        : typeof topDepth === 'number' && topDepth > 0
-          ? topDepth
-          : defaultDepth
-    p.thickness =
-      typeof p.thickness === 'number' && p.thickness > 0
-        ? p.thickness
-        : typeof topThickness === 'number' && topThickness > 0
-          ? topThickness
-          : defaultThickness
-    p.spacing =
-      typeof p.spacing === 'number' && p.spacing > 0
-        ? p.spacing
-        : typeof topSpacing === 'number' && topSpacing > 0
-          ? topSpacing
-          : defaultSpacing
-    return { ...item, profile, parameters: p }
-  }
-  if (item.kind === 'typical-floors') {
-    const floorHeight = typeof p.floorHeight === 'number' && p.floorHeight > 0 ? p.floorHeight : 3.2
-    const count =
-      typeof p.count === 'number' && p.count >= 1
-        ? Math.round(p.count)
-        : Math.max(
-            2,
-            Math.round((typeof p.height === 'number' && p.height > 0 ? p.height : 6.4) / floorHeight),
-          )
-    p.floorHeight = floorHeight
-    p.count = count
-    p.height = typeof p.height === 'number' && p.height > 0 ? p.height : count * floorHeight
-    return { ...item, parameters: p }
+    return {
+      ...item,
+      ...(profile ? { profile } : {}),
+      parameters: p,
+    }
   }
   return { ...item, parameters: p }
 }
@@ -173,4 +143,4 @@ export function normalizeArchitecturalWire(value: any) {
 }
 
 export const architecturalWireInstructions =
-  'Wire format: architecturalRequirements contains typology, systems:[] and spiralStairs:[]. Put spiral stairs ONLY in spiralStairs, without kind; that dedicated array requires height, radius, clear radial width, riserHeight and turnHeight in parameters. Other systems go in systems with kind. Each entry requires id, name, origin, evidence and parameters.height in metres. Source-bound systems also require their exact boundaryId. Articulation requires profile at root, and depth, thickness and spacing in parameters. Typical floors require count and floorHeight; height is their total extent. Omit inapplicable optional fields. The server normalizes spiralStairs to canonical kind=spiral-stair entities and ensures valid dimensions, preserving all geometry and strict per-kind validation.'
+  'Wire format: architecturalRequirements contains typology, systems:[] and spiralStairs:[]. Put spiral stairs ONLY in spiralStairs, without kind; that dedicated array requires height, radius, clear radial width, riserHeight and turnHeight in parameters. Other systems go in systems with kind. Each entry requires id, name, origin, evidence and parameters.height in metres. Source-bound systems also require their exact boundaryId. Articulation requires an explicit profile at root, and evidenced depth, thickness and spacing in parameters; do not rely on defaults or invent dimensions. When an overhead system covers a deck, patio or balcony, list the matching source candidate ID in relatedFeatureIds. Typical floors require source-supported count and floorHeight; height is their total extent. Omit inapplicable optional fields. The server normalizes spiralStairs to canonical kind=spiral-stair entities and strictly validates all per-kind dimensions.'

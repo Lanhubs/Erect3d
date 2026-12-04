@@ -8,13 +8,18 @@ const CloudWorkspace = lazy(() =>
 )
 import { loadProject } from '../state/database'
 import { createRemote } from './projectActions'
+import { SubscriptionCheckout } from './SubscriptionCheckout'
 import './cloud.css'
 export function CloudRoute({ route, navigate }: { route: string; navigate: (path: string) => void }) {
   const { user, generation } = useAccount(),
     [error, setError] = useState(''),
     [recovering, setRecovering] = useState(false)
-  const projectId = /^\/(?:projects|cloud)\/(.+)$/.exec(route)?.[1]
-  const legacyId = !projectId && !['/projects', '/cloud'].includes(route) ? route.slice(1) : ''
+  const backendPlanId = (['personal', 'plus', 'premium'] as const).find(
+      (planId) => route === `/subscribe/${planId}`,
+    ),
+    projectId = /^\/(?:projects|cloud)\/(.+)$/.exec(route)?.[1],
+    legacyId =
+      !projectId && !backendPlanId && !['/projects', '/cloud'].includes(route) ? route.slice(1) : ''
   useEffect(() => {
     void refreshAccount()
   }, [])
@@ -51,6 +56,7 @@ export function CloudRoute({ route, navigate }: { route: string; navigate: (path
       alive = false
     }
   }, [user?.id, projectId, legacyId])
+  if (backendPlanId) return <SubscriptionCheckout backendPlanId={backendPlanId} navigate={navigate} />
   if (user && projectId)
     return (
       <Suspense

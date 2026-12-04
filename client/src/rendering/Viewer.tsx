@@ -29,6 +29,7 @@ function ViewerComponent({
   onWalkChange,
   previewOnly = false,
   wholeBuildingRequest,
+  onRendered,
 }: {
   building: Building
   activeLevelId: string
@@ -44,6 +45,7 @@ function ViewerComponent({
   onWalkChange?: (walking: boolean) => void
   previewOnly?: boolean
   wholeBuildingRequest?: string
+  onRendered?: () => void
   benchmark?: {
     renderer: RendererChoice
     optimized: boolean
@@ -148,6 +150,7 @@ function ViewerComponent({
           startup={startup}
           toggleDoor={toggleDoor}
           walk={walk}
+          onRendered={onRendered}
         />
         <ViewerOverlays
           bounds={bounds}

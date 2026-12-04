@@ -1,0 +1,17 @@
+{
+  "source": {
+    "path": "../../../../client/tests/fixtures/reference-floor-plan.jpg",
+    "sha256": "0c3d9631a2c5f6f9c5395235db39bb01eca7b880e83ef0647ce57ebfc1270c26"
+  },
+  "originalPlanPath": "../../../../client/tests/fixtures/reference-floor-plan.jpg",
+  "artifacts": {
+    "feature-overlay.png": "9513f57c2b4d0f40b8ec7f15a2add8b1b9ecfb6461e9ecb5ed2987b08c879ce2",
+    "feature-inventory.json": "222ae51885ffc19e2f16f7978467e85bb6efe2b3f09de7eaaa52581ade73e54e",
+    "missing-feature-report.json": "97b93caa6d6f83e59813e6e9f820ef6c08287029f192cf826888fb3484aecb0f",
+    "uncertainty-report.json": "61d20d8515d3864f76b66f3a0f237930e3cb203a7dabe1cbf0705d5b6c79412f",
+    "camera-views.json": "14aff745cc2ea563b44e5f1f5e5ebda368c6808c3ef972a777791e14f4207e90",
+    "structural-checks.json": "4f7a17b422cbb4d2cb7bf046c3f5704a1ece282ce20e11c6564759e6a479baa1",
+    "generated-model.json": "185e6ee8fc53950a68cc21db0de44b97fac22b2d8519712e7d32dd0d0cfae80e",
+    "final-corrected-model.json": "2b20292f05d969072b5a06447e14dfc07b8dc35d1359c93cefd37ab60f7eace8"
+  }
+}

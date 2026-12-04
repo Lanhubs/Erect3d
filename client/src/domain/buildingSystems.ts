@@ -21,6 +21,8 @@ type Base = {
   id: string
   name: string
   levelId: string
+  sourceCandidateId?: string
+  relatedFeatureIds?: string[]
   origin: 'detected' | 'inferred' | 'design-proposal' | 'user-selected'
   evidence: string
   assumptions?: string[]

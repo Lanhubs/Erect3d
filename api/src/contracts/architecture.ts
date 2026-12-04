@@ -35,6 +35,8 @@ const base = {
   id,
   name,
   levelId: id,
+  sourceCandidateId: id.optional(),
+  relatedFeatureIds: z.array(id).max(100).optional(),
   origin: z.enum(['detected', 'inferred', 'design-proposal', 'user-selected']),
   evidence: z.string().min(1).max(2000),
   assumptions: z.array(z.string().min(1).max(500)).max(20).optional(),

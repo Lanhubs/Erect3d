@@ -119,5 +119,5 @@ test('the instructions ask for a buildable building, and every inference is labe
     expect(grammar).toContain(rule)
   expect(passInstructions['global-understanding']).toContain('understanding.roofIntent')
   expect(passInstructions['architecture-completion']).toContain('understanding.roofIntent')
-  expect(promptVersion).toBe(45)
+  expect(promptVersion).toBe(47)
 })

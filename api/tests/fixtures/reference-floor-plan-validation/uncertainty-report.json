@@ -1,0 +1,503 @@
+{
+  "sourceSha256": "0c3d9631a2c5f6f9c5395235db39bb01eca7b880e83ef0647ce57ebfc1270c26",
+  "confidencePolicy": "Raw source scores are retained; no uncalibrated numeric threshold is applied.",
+  "unresolved": [
+    {
+      "sourceEvidenceId": "cv_detail_0",
+      "kind": "stair",
+      "measuredTreadCount": 9,
+      "sourcePoints": [
+        {
+          "x": 0.43463541666666666,
+          "y": 0.30087583719732097
+        },
+        {
+          "x": 0.61796875,
+          "y": 0.30087583719732097
+        },
+        {
+          "x": 0.61796875,
+          "y": 0.4013395157135497
+        },
+        {
+          "x": 0.43463541666666666,
+          "y": 0.4013395157135497
+        }
+      ],
+      "uncertainties": [
+        "Flight direction and any landing or turn require review against the source drawing.",
+        "The destination level and vertical opening are not established by this measurement."
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_0",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.23072916666666668,
+          "y": 0.85059247810407
+        },
+        {
+          "x": 0.23072916666666668,
+          "y": 0.9912416280267903
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_1",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.25104166666666666,
+          "y": 0.8511076764554354
+        },
+        {
+          "x": 0.25104166666666666,
+          "y": 0.9912416280267903
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_2",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.2713541666666667,
+          "y": 0.85059247810407
+        },
+        {
+          "x": 0.2713541666666667,
+          "y": 0.9912416280267903
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_3",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.2916666666666667,
+          "y": 0.8511076764554354
+        },
+        {
+          "x": 0.2916666666666667,
+          "y": 0.9912416280267903
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_4",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.0890625,
+          "y": 0.5960844925296239
+        },
+        {
+          "x": 0.303125,
+          "y": 0.5960844925296239
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_5",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.0890625,
+          "y": 0.6048428645028336
+        },
+        {
+          "x": 0.3125,
+          "y": 0.6048428645028336
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_6",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.13489583333333333,
+          "y": 0.24008243173621843
+        },
+        {
+          "x": 0.13489583333333333,
+          "y": 0.3534260690365791
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_7",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.1390625,
+          "y": 0.23956723338485317
+        },
+        {
+          "x": 0.1390625,
+          "y": 0.3534260690365791
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "cv_dash_8",
+      "kind": "dashed-line",
+      "sourcePoints": [
+        {
+          "x": 0.18333333333333332,
+          "y": 0.85059247810407
+        },
+        {
+          "x": 0.26614583333333336,
+          "y": 0.85059247810407
+        }
+      ],
+      "uncertainties": [
+        "Line style is measured; architectural meaning and dimensions require review"
+      ]
+    },
+    {
+      "sourceEvidenceId": "generated-model",
+      "kind": "model-validation",
+      "uncertainties": [
+        "No generated model or corrected model was supplied for visual or structural comparison."
+      ]
+    }
+  ],
+  "lowConfidenceLabels": [
+    {
+      "sourceEvidenceId": "source_text_0",
+      "text": "JO",
+      "rawConfidence": 0.59,
+      "sourceBounds": {
+        "x": 0.09947916666666666,
+        "y": 0.09428129829984544,
+        "width": 0.06302083333333333,
+        "height": 0.03967027305512622
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_1",
+      "text": "BATHROOM",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.1875,
+        "y": 0.11128284389489954,
+        "width": 0.075,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_2",
+      "text": "TILE",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.2140625,
+        "y": 0.1293147861926842,
+        "width": 0.0265625,
+        "height": 0.00927357032457496
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_3",
+      "text": "BEDROOM 3",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.6067708333333334,
+        "y": 0.1689850592478104,
+        "width": 0.07760416666666667,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_4",
+      "text": "CARPET",
+      "rawConfidence": 0.95,
+      "sourceBounds": {
+        "x": 0.6213541666666667,
+        "y": 0.20350334878928386,
+        "width": 0.05260416666666667,
+        "height": 0.00927357032457496
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_5",
+      "text": "CLOSET",
+      "rawConfidence": 0.95,
+      "sourceBounds": {
+        "x": 0.15104166666666666,
+        "y": 0.26275115919629055,
+        "width": 0.05260416666666667,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_6",
+      "text": "CARPET",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.15052083333333333,
+        "y": 0.2807831014940752,
+        "width": 0.05260416666666667,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_7",
+      "text": "ATTA",
+      "rawConfidence": 0.39,
+      "sourceBounds": {
+        "x": 0.3885416666666667,
+        "y": 0.291602266872746,
+        "width": 0.36302083333333335,
+        "height": 0.09428129829984544
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_8",
+      "text": "COUNTER",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.15572916666666667,
+        "y": 0.33127253992787226,
+        "width": 0.0640625,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_9",
+      "text": "BUILT-IN",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.34375,
+        "y": 0.4013395157135497,
+        "width": 0.0515625,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_10",
+      "text": "UP",
+      "rawConfidence": 0.61,
+      "sourceBounds": {
+        "x": 0.71875,
+        "y": 0.40855229263266357,
+        "width": 0.016666666666666666,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_11",
+      "text": "CAB",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.34322916666666664,
+        "y": 0.41576506955177744,
+        "width": 0.026041666666666668,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_12",
+      "text": "KITCHEN",
+      "rawConfidence": 0.95,
+      "sourceBounds": {
+        "x": 0.24322916666666666,
+        "y": 0.4667697063369397,
+        "width": 0.05625,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_13",
+      "text": "ORC",
+      "rawConfidence": 0.35,
+      "sourceBounds": {
+        "x": 0.11041666666666666,
+        "y": 0.4678001030396703,
+        "width": 0.0328125,
+        "height": 0.01287995878413189
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_14",
+      "text": "QO",
+      "rawConfidence": 0.53,
+      "sourceBounds": {
+        "x": 0.10729166666666666,
+        "y": 0.4868624420401855,
+        "width": 0.03697916666666667,
+        "height": 0.01854714064914992
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_15",
+      "text": "SHEET VINYL FLOOR",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.20572916666666666,
+        "y": 0.506439979392066,
+        "width": 0.13177083333333334,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_16",
+      "text": "IT",
+      "rawConfidence": 0.56,
+      "sourceBounds": {
+        "x": 0.303125,
+        "y": 0.5481710458526533,
+        "width": 0.009895833333333333,
+        "height": 0.01184956208140134
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_17",
+      "text": "iil",
+      "rawConfidence": 0.37,
+      "sourceBounds": {
+        "x": 0.29583333333333334,
+        "y": 0.5795981452859351,
+        "width": 0.0171875,
+        "height": 0.017001545595054096
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_18",
+      "text": "LIVING ROOM",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.5640625,
+        "y": 0.598145285935085,
+        "width": 0.08541666666666667,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_19",
+      "text": "JE",
+      "rawConfidence": 0.4,
+      "sourceBounds": {
+        "x": 0.1171875,
+        "y": 0.6048428645028336,
+        "width": 0.1765625,
+        "height": 0.0005151983513652757
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_20",
+      "text": "EXTERIOR",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.8661458333333333,
+        "y": 0.6084492529623905,
+        "width": 0.06510416666666667,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_21",
+      "text": "DECK",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.8807291666666667,
+        "y": 0.6239052035033488,
+        "width": 0.0359375,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_22",
+      "text": "WOOD FLOOR",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.5625,
+        "y": 0.6326635754765585,
+        "width": 0.090625,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_23",
+      "text": "DINING",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.21354166666666666,
+        "y": 0.6939721792890263,
+        "width": 0.04375,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_24",
+      "text": "WOOD STOVE",
+      "rawConfidence": 0.95,
+      "sourceBounds": {
+        "x": 0.6083333333333333,
+        "y": 0.7259144770736734,
+        "width": 0.08958333333333333,
+        "height": 0.010303967027305513
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_25",
+      "text": "SHEET VINYL FLOOR",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.16979166666666667,
+        "y": 0.7336424523441525,
+        "width": 0.13125,
+        "height": 0.009788768675940238
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_26",
+      "text": "MAIN ENTRY",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.3494791666666667,
+        "y": 0.871200412158681,
+        "width": 0.0796875,
+        "height": 0.00927357032457496
+      }
+    },
+    {
+      "sourceEvidenceId": "source_text_27",
+      "text": "DN",
+      "rawConfidence": 0.96,
+      "sourceBounds": {
+        "x": 0.3203125,
+        "y": 0.9165378670788253,
+        "width": 0.016666666666666666,
+        "height": 0.00927357032457496
+      }
+    }
+  ]
+}

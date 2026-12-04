@@ -27,7 +27,9 @@ export function traffic(limits: RateLimiter, trustedProxyIps: string): Middlewar
 export function memberTraffic(limits: RateLimiter): MiddlewareHandler<ApiEnv> {
   return async (context, next) => {
     const path = context.req.path,
-      userId = context.get('actor').id
+      publicPlanList = context.req.method === 'GET' && path === '/api/v1/billing/plans'
+    if (publicPlanList) return next()
+    const userId = context.get('actor').id
     // Polling and reviewing proposals do not call the provider or spend its request quota.
     const startsAnalysis =
       context.req.method === 'POST' &&

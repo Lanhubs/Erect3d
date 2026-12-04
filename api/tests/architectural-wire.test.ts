@@ -59,7 +59,8 @@ test('provider grammar stays shallow while canonical spiral and detail dimension
           boundaryId: 'source-outline',
           origin: 'inferred',
           evidence: 'Overhead canopy',
-          parameters: { height: 2.8 },
+          profile: 'canopy',
+          parameters: { height: 2.8, depth: 1.4, thickness: 0.18, spacing: 1.1 },
         },
       ],
       spiralStairs: [],
@@ -68,7 +69,32 @@ test('provider grammar stays shallow while canonical spiral and detail dimension
   const normalized = normalizeArchitecturalWire(wireResponse)
   expect(architecturalRequirements.safeParse(normalized.architecturalRequirements).success).toBe(true)
   expect(normalized.architecturalRequirements.systems[0].profile).toBe('canopy')
-  expect(normalized.architecturalRequirements.systems[0].parameters.depth).toBeGreaterThan(0)
-  expect(normalized.architecturalRequirements.systems[0].parameters.thickness).toBeGreaterThan(0)
-  expect(normalized.architecturalRequirements.systems[0].parameters.spacing).toBeGreaterThan(0)
+  expect(normalized.architecturalRequirements.systems[0].parameters).toMatchObject({
+    height: 2.8,
+    depth: 1.4,
+    thickness: 0.18,
+    spacing: 1.1,
+  })
+  const incomplete = {
+    architecturalRequirements: {
+      typology: 'office',
+      systems: [
+        {
+          id: 'canopy-1',
+          name: 'Entrance Canopy',
+          kind: 'articulation',
+          boundaryId: 'source-outline',
+          origin: 'inferred',
+          evidence: 'Overhead canopy',
+          profile: 'canopy',
+          parameters: { height: 2.8 },
+        },
+      ],
+      spiralStairs: [],
+    },
+  }
+  const normalizedIncomplete = normalizeArchitecturalWire(incomplete)
+  expect(architecturalRequirements.safeParse(normalizedIncomplete.architecturalRequirements).success).toBe(
+    false,
+  )
 })

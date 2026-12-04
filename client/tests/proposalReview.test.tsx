@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Candidate, Intelligence } from '../../api/src/contracts/analysis'
+import { featureDecisionKey } from '../../api/src/contracts/feature-inventory'
+import type { FeatureInventoryEntry } from '../../api/src/contracts/feature-inventory'
 import {
   applyLabel,
+  acceptanceInput,
   blocksAcceptance,
   chooseCandidate,
   reconstructionAdvice,
@@ -12,7 +15,8 @@ import {
 } from '../src/cloud/proposalReviewModel'
 import { ProposalAnalysisReport } from '../src/cloud/ProposalAnalysisReport'
 import { ProposalCandidateReview } from '../src/cloud/ProposalCandidateReview'
-import type { SourceDocument } from '../src/domain/types'
+import { restoreFeatureDecisions } from '../src/cloud/useFeatureInventoryReview'
+import type { Project, SourceDocument } from '../src/domain/types'
 
 const candidate = (over: Partial<Candidate> & { id: string }): Candidate =>
   ({
@@ -52,6 +56,17 @@ test('a blocked or detail-losing reconstruction explains what it withheld', () =
       ready([{ code: 'DETAIL_REGRESSION', severity: 'warning', message: 'Dropped detail' }]),
     ),
   ).toContain('omits detail from the current model')
+  expect(
+    reconstructionAdvice(
+      ready([
+        {
+          code: 'ARCHITECTURAL_FEATURE_UNRESOLVED',
+          severity: 'warning',
+          message: 'Confirm whether the deck is covered or uncovered.',
+        },
+      ]),
+    ),
+  ).toContain('Confirm whether the deck is covered or uncovered')
 })
 
 test('a full rebuild preselects buildable elements and never a removal', () => {
@@ -123,6 +138,24 @@ test('the accept button refuses exactly the states an architect cannot apply', (
       acceptance: undefined,
     }),
   ).toBe(false)
+  expect(
+    blocksAcceptance({
+      ...base,
+      analysis: ready(),
+      acceptance: undefined,
+      featureReviews: new Map([['audit_0', { featureId: 'audit_0', decision: 'modify' }]]),
+    }),
+  ).toBe(true)
+  expect(
+    blocksAcceptance({
+      ...base,
+      analysis: ready(),
+      acceptance: undefined,
+      featureReviews: new Map([
+        ['audit_0', { featureId: 'audit_0', decision: 'modify', note: 'Correct the stair turn.' }],
+      ]),
+    }),
+  ).toBe(false)
 })
 
 test('the button says what pressing it will do', () => {
@@ -171,6 +204,45 @@ test('the button says what pressing it will do', () => {
   ).toBe('Accept 2 model changes / 1 designs')
 })
 
+test('feature review choices are included in the persisted accept task', () => {
+  const accepted = acceptanceInput({
+    baseRevision: 7,
+    candidates: [],
+    selected: new Set(),
+    allowConfirmed: new Set(),
+    featureReviews: new Map([['audit_0', { featureId: 'audit_0', decision: 'confirm' }]]),
+    selectedDesigns: new Set(),
+    replaceLevel: false,
+    before: {
+      id: 'project',
+      name: 'Test',
+      modified: 0,
+      units: 'm',
+      sources: [],
+      buildings: [
+        {
+          id: 'building',
+          name: 'House',
+          levels: [
+            {
+              id: 'level',
+              name: 'Ground floor',
+              elevation: 0,
+              slabThickness: 0.2,
+              walls: [],
+              doors: [],
+              windows: [],
+              rooms: [],
+            },
+          ],
+        },
+      ],
+    } satisfies Project,
+  })
+
+  expect(accepted.featureReviews).toEqual([{ featureId: 'audit_0', decision: 'confirm' }])
+})
+
 const source = { id: 'source_1', width: 1000, height: 800 } as SourceDocument
 
 test('the report renders the notes and the server checks without touching the model', () => {
@@ -180,12 +252,122 @@ test('the report renders the notes and the server checks without touching the mo
       source={source}
       backend
       rebuilding
+      featureReviews={new Map()}
+      onFeatureReview={() => {}}
+      disabled={false}
     />,
   )
-  expect(markup).toContain('Server model checks')
+  expect(markup).toContain('Model completeness checks')
   expect(markup).toContain('North arrow is inferred')
   expect(markup).toContain('replaces this floor’s detected geometry')
   expect(markup).not.toContain('Building understanding')
+})
+
+test('the inventory exposes a saved review choice without claiming that geometry was created', () => {
+  const analysis = ready()
+  analysis.result!.featureInventory = [
+    {
+      id: 'audit_0',
+      sourceId: 'source_1',
+      category: 'source-audit',
+      subtype: 'overhead-cover',
+      sourceBounds: { x: 0.2, y: 0.3, width: 0.2, height: 0.1 },
+      levelId: 'level_1',
+      relatedFeatureIds: [],
+      confidence: 1,
+      evidence: 'A dashed line above the deck.',
+      uncertaintyNotes: ['Independent audit marked this as missing.'],
+      status: 'needs-review',
+      generatedEntityIds: [],
+    },
+  ]
+  const markup = renderToStaticMarkup(
+    <ProposalAnalysisReport
+      analysis={analysis}
+      source={source}
+      backend
+      rebuilding={false}
+      featureReviews={new Map()}
+      onFeatureReview={() => {}}
+      disabled={false}
+    />,
+  )
+
+  expect(markup).toContain('Review this interpretation')
+  expect(markup).toContain('Accept this interpretation')
+  expect(markup).toContain('does not invent or generate geometry')
+})
+
+test('uncertain interpretations offer accept, modify and reject with a correction note', () => {
+  const analysis = ready()
+  analysis.result!.featureInventory = [
+    {
+      id: 'audit_stair',
+      sourceId: 'source_1',
+      category: 'source-audit',
+      subtype: 'stair',
+      sourceBounds: { x: 0.6, y: 0.3, width: 0.2, height: 0.1 },
+      levelId: 'level_1',
+      relatedFeatureIds: [],
+      confidence: 0.6,
+      evidence: 'Repeated tread lines and a directional arrow.',
+      uncertaintyNotes: ['Destination level is unclear.'],
+      status: 'needs-review',
+      generatedEntityIds: [],
+    },
+  ]
+  const markup = renderToStaticMarkup(
+    <ProposalAnalysisReport
+      analysis={analysis}
+      source={source}
+      backend
+      rebuilding={false}
+      featureReviews={new Map([['audit_stair', { featureId: 'audit_stair', decision: 'modify' }]])}
+      onFeatureReview={() => {}}
+      disabled={false}
+    />,
+  )
+  expect(markup).toContain('destination level is unclear')
+  expect(markup).toContain('Modify this interpretation')
+  expect(markup).toContain('Reject as a false positive')
+  expect(markup).toContain('Describe the correction')
+  expect(markup).toContain('required')
+})
+
+test('a saved feature decision resolves a matching feature in a later analysis', () => {
+  const previous: FeatureInventoryEntry = {
+      id: 'audit_previous',
+      sourceId: 'source_1',
+      category: 'source-audit',
+      subtype: 'stair',
+      sourceBounds: { x: 0.6, y: 0.3, width: 0.2, height: 0.1 },
+      levelId: 'level_1',
+      relatedFeatureIds: [],
+      confidence: 0.6,
+      evidence: 'Repeated tread lines and a directional arrow.',
+      uncertaintyNotes: ['Destination level is unclear.'],
+      status: 'needs-review',
+      generatedEntityIds: [],
+    },
+    current = { ...previous, id: 'audit_current' },
+    [restored] = restoreFeatureDecisions([current], [
+      {
+        key: featureDecisionKey(previous),
+        sourceId: previous.sourceId,
+        featureId: previous.id,
+        category: previous.category,
+        subtype: previous.subtype,
+        sourceBounds: previous.sourceBounds,
+        decision: 'modify',
+        note: 'Keep the stair, but leave its destination unresolved.',
+      },
+    ])
+  expect(restored).toMatchObject({
+    id: 'audit_current',
+    status: 'reviewed',
+    reviewDecision: 'modify',
+    reviewNote: 'Keep the stair, but leave its destination unresolved.',
+  })
 })
 
 test('an unhosted candidate still needs an interpretation before it can be chosen', () => {

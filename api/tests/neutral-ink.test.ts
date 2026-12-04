@@ -45,6 +45,10 @@ test('a blue room remains bounded by measured thin black walls rather than one f
   const hash = bytesHash(bytes),
     measured = await measureSource(bytes)
   expect(measured.report.suppressedColourFillPixels).toBeGreaterThan(10000)
+  expect(measured.preprocessedImage?.mime).toBe('image/png')
+  const processed = await sharp(measured.preprocessedImage!.bytes).ensureAlpha().raw().toBuffer(),
+    processedOffset = (100 * 400 + 100) * 4
+  expect([...processed.slice(processedOffset, processedOffset + 3)]).toEqual([255, 255, 255])
   const walls = measured.candidates.filter((candidate) => candidate.kind === 'wall')
   expect(walls.length).toBeGreaterThanOrEqual(4)
   expect(walls.every((candidate) => candidate.thickness! < 0.05)).toBe(true)

@@ -134,7 +134,7 @@ export function convertProposal(
     if (candidate.kind === 'unknown' || candidate.kind === 'stair') {
       if (candidate.kind === 'stair' && points.length >= 3) {
         level.stairGuides ||= []
-        level.stairGuides.push({ id, polygon: points, evidence: candidate.evidence })
+        level.stairGuides.push({ id, polygon: points, treadCount: candidate.treadCount, evidence: candidate.evidence })
         continue
       }
       throw new ApiError(

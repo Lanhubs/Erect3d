@@ -11,9 +11,13 @@ import type { AmbientOcclusion } from './ambientOcclusion'
 export function PresentationPipeline({
   enabled = true,
   onFailure,
+  onRendered,
+  renderKey,
 }: {
   enabled?: boolean
   onFailure?: () => void
+  onRendered?: () => void
+  renderKey?: object
 }) {
   const { gl, scene, camera, invalidate, size } = useThree(),
     { tier, optimized } = useGraphicsSettings()
@@ -23,8 +27,12 @@ export function PresentationPipeline({
   const dispose = useRef(() => {})
   const failed = useRef(false),
     frames = useRef(0),
-    failure = useRef(onFailure)
+    failure = useRef(onFailure),
+    renderedKey = useRef<object | undefined>(undefined),
+    rendered = useRef(false),
+    renderCallback = useRef(onRendered)
   failure.current = onFailure
+  renderCallback.current = onRendered
   const stop = useCallback((error: unknown) => {
     if (failed.current) return
     failed.current = true
@@ -135,6 +143,11 @@ export function PresentationPipeline({
       else if (pipeline.current) pipeline.current.render()
       else gl.render(scene, camera)
       frames.current++
+      if (!rendered.current || renderedKey.current !== renderKey) {
+        rendered.current = true
+        renderedKey.current = renderKey
+        renderCallback.current?.()
+      }
       if (import.meta.env.DEV) gl.domElement.dataset.renderedFrames = String(frames.current)
       // Native shadow/presentation attachments settle on the first submitted
       // frame. Flush those initial frames before resting; otherwise a demand

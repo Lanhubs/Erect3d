@@ -11,6 +11,8 @@ import { enqueue } from '../../jobs/queue'
 import { loadDocument } from '../projects/documents'
 import { buildAuthoritativeGuide } from './service'
 import { getConstructionGuide, listConstructionGuides, saveConstructionGuide } from './store'
+import { billingEnforced, finalizeOperationCreditTx, reserveOperationCredit } from '../billing/credits'
+import { newId } from '../../security/tokens'
 
 const guideRequest = z
   .object({
@@ -57,13 +59,21 @@ export function buildGuideRoutes(services: Services) {
     await authorize(db, actor, projectId, 'edit')
     const snapshot = await loadDocument(db, projectId)
     const auth = buildAuthoritativeGuide(snapshot.document as Project, input.plan)
-    const guide = await saveConstructionGuide(db, {
-      projectId,
-      actorId: actor.id,
-      buildingId: auth.buildingId,
-      modelRevision: snapshot.revision,
-      plan: auth.plan,
-      estimate: auth.estimate,
+    const guideId = newId('guide')
+    const guide = await db.begin(async (tx) => {
+      if (billingEnforced(config))
+        await reserveOperationCredit(tx, actor.id, 'guide_snapshot', 'guide', guideId)
+      const saved = await saveConstructionGuide(tx, {
+        id: guideId,
+        projectId,
+        actorId: actor.id,
+        buildingId: auth.buildingId,
+        modelRevision: snapshot.revision,
+        plan: auth.plan,
+        estimate: auth.estimate,
+      })
+      if (billingEnforced(config)) await finalizeOperationCreditTx(tx, 'guide', guideId)
+      return saved
     })
     return context.json({ guide }, 201)
   })
@@ -91,6 +101,8 @@ export function buildGuideRoutes(services: Services) {
         if (usage.count >= config.AI_DAILY_LIMIT)
           throw new ApiError(429, 'AI_QUOTA', 'Your daily design allowance is used')
         const jobId = await enqueue(tx, actor, projectId, 'build.guide', input, context.get('requestId'))
+        if (billingEnforced(config))
+          await reserveOperationCredit(tx, actor.id, 'guide_ai', 'job', jobId)
         await tx`UPDATE jobs SET max_attempts=1 WHERE id=${jobId}`
         await tx`INSERT INTO ai_usage(actor_id,team_id,project_id,job_id,model,kind) VALUES
           (${actor.id},${project.team_id},${projectId},${jobId},${config.GEMINI_MODEL_AGENT || 'gemini-4-argon'},'build.guide')`

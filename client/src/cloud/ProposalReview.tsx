@@ -14,7 +14,7 @@ import { reconstructionUpdate } from './reconstructionState'
 import { useSourceScope } from './useSourceScope'
 import { useProposalAnalysis } from './useProposalAnalysis'
 import { useProposalAutoApply } from './useProposalAutoApply'
-import { applyProposal } from './proposalAcceptance'
+import { createProposalReviewActions } from './proposalReviewActions'
 import {
   applyLabel,
   blocksAcceptance,
@@ -25,6 +25,7 @@ import {
   type Analysis,
 } from './proposalReviewModel'
 import type { AnalysisSettings } from './analysisSettings'
+import { useFeatureInventoryReview } from './useFeatureInventoryReview'
 export function ProposalReview({
   analysisId,
   session,
@@ -50,6 +51,10 @@ export function ProposalReview({
     [busy, setBusy] = useState(false)
   const [replaceLevel, setReplaceLevel] = useState(false)
   const [previewValid, setPreviewValid] = useState(false)
+  const featureInventory = useFeatureInventoryReview(setAnalysis, levelId, {
+    width: source.width,
+    height: source.height,
+  })
   const candidatesLoaded = useRef(false)
   const readOnly = useProject((state) => state.readOnly),
     record = session.record!,
@@ -60,6 +65,7 @@ export function ProposalReview({
     if (!scope.current()) return
     setAnalysis(result)
     reconstructionUpdate(context, result, analysisId, reconstructionAdvice(result))
+    featureInventory.syncAnalysis(result)
     const next = result.result?.proposal.candidates || []
     if (!candidatesLoaded.current && next.length) {
       candidatesLoaded.current = true
@@ -82,51 +88,31 @@ export function ProposalReview({
         setSelected(new Set(task.candidateIds))
         setSelectedDesigns(new Set(task.designIds))
         setAllowConfirmed(new Set(task.allowConfirmedIds))
+        featureInventory.restore(task.featureReviews)
       }
     },
     fail: setError,
   })
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    setError('')
-    try {
-      scope.assertCurrent()
-      await action()
-      scope.assertCurrent()
-      await refresh()
-      return true
-    } catch (error) {
-      if (!scope.current()) return false
-      const message = (error as Error).message
-      setError(message)
-      if (analysis?.status === 'ready')
-        reconstructionUpdate(
-          context,
-          analysis,
-          analysisId,
-          `Could not apply the reconstruction: ${message}. Nothing from this result has been applied.`,
-        )
-      return false
-    } finally {
-      if (scope.current()) setBusy(false)
-    }
-  }
-  const accept = () =>
-    applyProposal({
-      context,
-      scope,
-      session,
-      analysisId,
-      taskKey,
-      acceptance,
-      setAcceptance,
-      candidates,
-      selected,
-      allowConfirmed,
-      selectedDesigns,
-      replaceLevel,
-      backend: settings.engine === 'backend',
-    })
+  const { run, accept } = createProposalReviewActions({
+    context,
+    scope,
+    session,
+    analysisId,
+    taskKey,
+    refresh,
+    acceptance,
+    setAcceptance,
+    candidates,
+    selected,
+    allowConfirmed,
+    featureReviews: featureInventory.featureReviews,
+    selectedDesigns,
+    replaceLevel,
+    backend: settings.engine === 'backend',
+    analysis,
+    setError,
+    setBusy,
+  })
   const disabled = busy || readOnly || Boolean(acceptance)
   const backend = settings.engine === 'backend',
     rebuilding = settings.purpose === 'rebuild'
@@ -140,6 +126,7 @@ export function ProposalReview({
     designCount: selectedDesigns.size,
     rebuilding,
     replaceLevel,
+    featureReviews: featureInventory.featureReviews,
   })
   const project = useProject((state) => state.project)!,
     level = activeLevel(project, useProject.getState().activeLevelId)
@@ -172,6 +159,9 @@ export function ProposalReview({
             source={source}
             backend={backend}
             rebuilding={rebuilding}
+            featureReviews={featureInventory.featureReviews}
+            onFeatureReview={featureInventory.record}
+            disabled={disabled || analysis.status === 'accepted'}
           />
           <ProposalPreview
             cacheKey={record.key}
@@ -195,6 +185,7 @@ export function ProposalReview({
             applying={busy}
             applyError={error}
             onValidated={setPreviewValid}
+            onRendered={featureInventory.onRendered}
             serverOnly={backend}
             autoOpen={!autoApply}
             acceptedModel={backend && analysis?.status === 'accepted' ? project : undefined}
@@ -206,6 +197,7 @@ export function ProposalReview({
                     candidateIds: [...selected],
                     edits: candidates.filter((item) => selected.has(item.id)),
                     allowConfirmedIds: [...allowConfirmed],
+                    featureReviews: featureInventory.serialize(),
                     designIds: [...selectedDesigns],
                     replaceLevel,
                   }

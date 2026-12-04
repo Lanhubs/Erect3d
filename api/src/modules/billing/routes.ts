@@ -11,7 +11,7 @@ import { billingEnforced, getBillingStatus, PAID_PLANS } from './credits'
 
 const checkoutInput = z
   .object({
-    planId: z.enum(['personal', 'premium']),
+    planId: z.enum(['personal', 'plus', 'premium']),
     successUrl: z.string().url().optional(),
     cancelUrl: z.string().url().optional(),
   })

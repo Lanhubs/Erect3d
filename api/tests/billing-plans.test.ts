@@ -13,15 +13,24 @@ describe('paid plan definitions', () => {
 
   test('premium plan is ₦15,000/mo with 60 AI credits and 4 guide credits', () => {
     const plan = PAID_PLANS.premium
+    expect(plan.name).toBe('Professional')
     expect(plan.priceNgn).toBe(15000)
     expect(plan.monthlyAiCredits).toBe(60)
     expect(plan.monthlyGuideCredits).toBe(4)
     expect(plan.currency).toBe('NGN')
   })
 
-  test('only personal and premium are paid plan ids', () => {
+  test('plus is ₦9,500/mo with 35 AI credits and 2 guide credits', () => {
+    const plan = PAID_PLANS.plus
+    expect(plan.priceNgn).toBe(9500)
+    expect(plan.monthlyAiCredits).toBe(35)
+    expect(plan.monthlyGuideCredits).toBe(2)
+    expect(plan.currency).toBe('NGN')
+  })
+
+  test('only the three published plans are paid plan ids', () => {
     const ids: PaidPlanId[] = Object.keys(PAID_PLANS) as PaidPlanId[]
-    expect(ids).toEqual(['personal', 'premium'])
+    expect(ids).toEqual(['personal', 'plus', 'premium'])
   })
 })
 

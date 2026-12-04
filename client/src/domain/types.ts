@@ -290,6 +290,16 @@ export type InterpretationRecord = {
   evidence?: string
   assumptions?: string[]
 }
+export type ProjectFeatureDecision = {
+  key: string
+  sourceId: string
+  featureId: string
+  category: string
+  subtype?: string
+  sourceBounds?: { x: number; y: number; width: number; height: number }
+  decision: 'confirm' | 'modify' | 'reject'
+  note?: string
+}
 export type Project = {
   id: string
   name: string
@@ -299,6 +309,7 @@ export type Project = {
   calibration?: Calibration
   units: 'm' | 'cm' | 'mm'
   interpretation?: Record<string, InterpretationRecord>
+  featureDecisions?: ProjectFeatureDecision[]
   /** The user's answers for the optional build guide (location, site, quality). */
   buildPlan?: import('../buildGuide/types').BuildPlan
 }

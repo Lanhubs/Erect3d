@@ -8,15 +8,7 @@ import { applyDesigns } from '../intelligence/designCompletion'
 import { api } from './api'
 import { createPortal } from 'react-dom'
 import { useOverlay } from '../app/useOverlay'
-type ServerRequest = {
-  analysisId: string
-  baseRevision: number
-  candidateIds: string[]
-  edits: Candidate[]
-  allowConfirmedIds: string[]
-  designIds: string[]
-  replaceLevel: boolean
-}
+import type { ServerPreviewRequest } from './proposalReviewModel'
 const Viewer = lazy(() => import('../rendering/Viewer').then((module) => ({ default: module.Viewer })))
 export function ProposalModelPreview({
   project,
@@ -32,6 +24,7 @@ export function ProposalModelPreview({
   applying,
   applyError,
   onValidated,
+  onRendered,
   autoOpen = true,
 }: {
   project: Project
@@ -39,7 +32,7 @@ export function ProposalModelPreview({
   source: SourceDocument
   candidates: Candidate[]
   designs: DesignProposal[]
-  serverRequest?: ServerRequest
+  serverRequest?: ServerPreviewRequest
   serverOnly?: boolean
   acceptedModel?: Project
   apply?: () => Promise<boolean>
@@ -47,6 +40,7 @@ export function ProposalModelPreview({
   applying?: boolean
   applyError?: string
   onValidated?: (valid: boolean) => void
+  onRendered?: (model: Project) => void
   autoOpen?: boolean
 }) {
   const [open, setOpen] = useState(Boolean(serverOnly && serverRequest && autoOpen)),
@@ -64,7 +58,7 @@ export function ProposalModelPreview({
     setServerModel(undefined)
     setServerError('')
     onValidated?.(false)
-    const request = JSON.parse(requestKey) as ServerRequest
+    const request = JSON.parse(requestKey) as ServerPreviewRequest
     const { analysisId, ...body } = request
     api
       .request<{ document: Project }>(`/analysis/${analysisId}/preview`, 'POST', {
@@ -190,6 +184,7 @@ export function ProposalModelPreview({
                       roofShown={roof}
                       setRoofShown={setRoof}
                       presentation
+                      onRendered={enhanced ? () => onRendered?.(displayed) : undefined}
                     />
                   </Suspense>
                 </div>

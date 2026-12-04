@@ -88,8 +88,18 @@ function setup() {
 }
 
 test('replacing a source clears its complete model rather than leaving orphaned furniture and roofs', () => {
-  const { project, building, level } = setup(),
-    before = structuredClone(project)
+  const { project, building, level } = setup()
+  project.featureDecisions = [
+    {
+      key: 'old|source-audit|stair|0.1,0.2,0.3,0.4',
+      sourceId: 'old',
+      featureId: 'stair-audit',
+      category: 'source-audit',
+      subtype: 'stair',
+      decision: 'confirm',
+    },
+  ]
+  const before = structuredClone(project)
   const { project: next } = replaceSource(project, source('new'), level.id),
     floor = next.buildings[0].levels[0]
   expect(hasLevelGeometry(floor)).toBe(false)
@@ -100,6 +110,7 @@ test('replacing a source clears its complete model rather than leaving orphaned 
   expect(floor.sourceId).toBe('new')
   expect(floor.calibration?.method).toBe('auto')
   expect(next.sources.map((item) => item.id)).toEqual(['new'])
+  expect(next.featureDecisions).toEqual([])
   expect(project).toEqual(before)
 })
 
@@ -146,6 +157,18 @@ test('replacement keeps other floors and shared source images, removing only sta
   expect(floors[2]).toEqual(unrelated)
   expect(floors[1].slabs![0].openings.map((item) => item.id)).toEqual(['shaft-cut'])
   expect(next.sources.map((item) => item.id)).toEqual(['old', 'new'])
+  project.featureDecisions = [
+    {
+      key: 'old|source-audit|stair|0.1,0.2,0.3,0.4',
+      sourceId: 'old',
+      featureId: 'stair-audit',
+      category: 'source-audit',
+      subtype: 'stair',
+      decision: 'confirm',
+    },
+  ]
+  const sharedSourceReplacement = replaceSource(project, source('newer'), level.id).project
+  expect(sharedSourceReplacement.featureDecisions).toEqual(project.featureDecisions)
 })
 
 test('furniture-only floors still require a replacement confirmation', () => {

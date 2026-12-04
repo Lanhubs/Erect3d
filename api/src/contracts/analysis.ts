@@ -7,6 +7,8 @@ import { calibration, fraction, id, imagePoint, point } from './primitives'
 import { understandingSchema } from './understanding'
 import { designSchema } from './design'
 import { visionSchema } from './vision'
+import { sourceAuditFinding } from './feature-inventory'
+import { architecturalFeatures } from './architectural-feature-validation'
 export { imagePoint }
 export const regionSchema = z
   .object({
@@ -81,6 +83,7 @@ export const candidateSchema = z
     targetLevelId: id.optional(),
     stairForm: z.enum(['straight', 'L', 'U']).optional(),
     reverse: z.boolean().optional(),
+    treadCount: z.number().int().positive().max(500).optional(),
     confidence: fraction,
     evidence: z.string().min(1).max(2000),
     uncertainties: z.array(z.string().max(500)).max(20),
@@ -96,6 +99,9 @@ export const intelligenceSchema = z
     coordinateSystem: z.literal('normalized-image-top-left'),
     candidates: z.array(candidateSchema).max(2000),
     warnings: z.array(z.string().max(1000)).max(100),
+    architecturalFeatures: architecturalFeatures.optional(),
+    sourceFeatureInventory: architecturalFeatures.optional(),
+    sourceAuditFindings: z.array(sourceAuditFinding).max(100).optional(),
     vision: visionSchema.optional(),
     understanding: understandingSchema.optional(),
     dispositions: z

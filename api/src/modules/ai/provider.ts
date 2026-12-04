@@ -5,6 +5,7 @@ export type IntelligenceInput = {
   mime: string
   width: number
   height: number
+  preprocessedImage?: { bytes: Uint8Array; mime: string }
   candidates: Candidate[]
   pass: string
   sourceText?: import('../../contracts/source-text').SourceText
@@ -27,6 +28,7 @@ export type IntelligenceInput = {
   }[]
   validationIssues?: string[]
   architecturalRequirements?: Intelligence['architecturalRequirements']
+  sourceFeatureInventory?: Intelligence['sourceFeatureInventory']
   designMode?: 'faithful' | 'creative'
   designReference?: { bytes: Uint8Array; mime: string }
   crop?: { bytes: Uint8Array; mime: string }

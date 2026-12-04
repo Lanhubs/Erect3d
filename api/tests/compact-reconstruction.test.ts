@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 import {
   compactReconstructionSchema,
-  compactSourceFeatures,
   expandReconstruction,
 } from '../src/modules/ai/compact-reconstruction'
 import { analysisPasses } from '../src/modules/ai/passes'
@@ -140,26 +139,6 @@ test('one compact interpretation retains exact geometry, hosts, sport context an
   expect(hosted.candidates.find((item) => item.kind === 'door')?.wallId).toBe(measured[0].id)
   expect(() => expandReconstruction(source, measured)).toThrow()
 })
-test('compact interpretation keeps bounded native opening hints across the entire drawing', () => {
-  const items = Array.from({ length: 600 }, (_, i) => ({
-    id: `cv_feature_${i}`,
-    kind: 'unknown' as const,
-    points: [
-      { x: i / 600, y: 0.1 },
-      { x: i / 600, y: 0.2 },
-    ],
-    confidence: 0.5,
-    evidence: i === 599 ? 'Measured thin swing line' : 'Measured thin axis line',
-    uncertainties: [],
-    needsReview: true as const,
-  }))
-  const before = JSON.stringify(items),
-    hints = compactSourceFeatures(items)
-  expect(hints).toHaveLength(256)
-  expect(hints[0][0]).toBe('cv_feature_599')
-  expect(Number(hints.at(-1)![1])).toBeGreaterThan(0.98)
-  expect(JSON.stringify(items)).toBe(before)
-})
 test('dense measurement grammar stays constant while every source label remains mandatory', () => {
   const schema = compactReconstructionSchema(0)
   for (const count of [1, 25, 400, 481, 2000]) expect(compactReconstructionSchema(count)).toEqual(schema)
@@ -189,11 +168,22 @@ test('dense measurement grammar stays constant while every source label remains 
   expect(expandReconstruction({ ...input, strokeLabels: {} }, []).dispositions).toHaveLength(0)
 })
 test('direct reconstruction uses one coordinated pass for simple and dense plans', () => {
-  expect(analysisPasses('full', false, false, true, true)).toEqual(['reconstruct-model'])
-  expect(analysisPasses('full', true, false, true, true)).toEqual(['reconstruct-model'])
-  expect(analysisPasses('full', true, false, true, false)).toHaveLength(16)
-  expect(analysisPasses('full', false, true, true, true)).toEqual([
+  expect(analysisPasses('full', false, false, true, true)).toEqual([
+    'source-feature-inventory',
     'reconstruct-model',
+    'source-architectural-interpretation',
+  ])
+  expect(analysisPasses('full', true, false, true, true)).toEqual([
+    'source-feature-inventory',
+    'reconstruct-model',
+    'source-architectural-interpretation',
+  ])
+  expect(analysisPasses('full', true, false, true, false)[0]).toBe('source-feature-inventory')
+  expect(analysisPasses('full', true, false, true, false)).toHaveLength(18)
+  expect(analysisPasses('full', false, true, true, true)).toEqual([
+    'source-feature-inventory',
+    'reconstruct-model',
+    'source-architectural-interpretation',
     'architecture-completion',
   ])
 })

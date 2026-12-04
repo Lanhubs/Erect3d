@@ -12,6 +12,25 @@ test('provider generation schema keeps fixed coordinates and review markers but 
   expect(encoded).not.toContain('"const"')
   expect(encoded).not.toContain('"oneOf"')
   expect((responseSchema('architecture-completion') as any).properties.designs).toBeDefined()
+  const audit = responseSchema('source-completeness-audit') as any
+  expect(audit.required).toContain('sourceAuditFindings')
+  expect(audit.properties.sourceAuditFindings).toBeDefined()
+  expect(audit.properties.designs).toBeUndefined()
+  const interpretation = responseSchema('source-architectural-interpretation') as any,
+    interpretationText = JSON.stringify(interpretation)
+  expect(interpretation.required).toContain('architecturalFeatures')
+  expect(interpretation.properties.architecturalFeatures).toBeDefined()
+  expect(interpretation.properties.sourceAuditFindings).toBeUndefined()
+  expect(interpretationText).toContain('stair')
+  expect(interpretationText).toContain('outdoorSpace')
+  expect(interpretationText).toContain('overhead')
+  const inventory = responseSchema('source-feature-inventory') as any,
+    inventoryText = JSON.stringify(inventory)
+  expect(inventory.required).toContain('sourceFeatureInventory')
+  expect(inventory.properties.sourceFeatureInventory).toBeDefined()
+  expect(inventory.properties.architecturalFeatures).toBeUndefined()
+  expect(inventoryText).toContain('not-assessed')
+  expect((responseSchema('structure') as any).properties.sourceAuditFindings).toBeUndefined()
   expect(
     intelligenceSchema.safeParse({
       coordinatesVersion: 1,

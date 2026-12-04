@@ -20,6 +20,8 @@ import { promptVersion } from '../ai/gemini'
 import { presentAnalysis } from './presentation'
 import { recentAnalysis } from './lookup'
 import { review } from './review-input'
+import { persistFeatureReviews, persistProjectFeatureDecisions } from './feature-reviews'
+import { releaseOperationCreditTx } from '../billing/credits'
 export function analysisRoutes(db: Database, config: Config, startRequested?: (id: string) => void) {
   const routes = new Hono<ApiEnv>()
   routes.get('/projects/:projectId/analysis', async (context) => {
@@ -105,6 +107,7 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
         )
       await tx`UPDATE jobs SET status='cancelled',completed_at=now() WHERE id=${analysisId} AND status IN ('queued','running')`
       await tx`UPDATE analyses SET status='cancelled' WHERE id=${analysisId} AND status='pending'`
+      await releaseOperationCreditTx(tx, 'job', analysisId)
       await audit(tx, actor, row.project_id, 'analysis.cancelled', context.get('requestId'), { analysisId })
       await emit(tx, row.project_id, 'analysis.cancelled', { analysisId, status: 'cancelled' })
     })
@@ -194,7 +197,8 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
             'Design proposal not found',
           ),
         )
-        if (!chosen.length && !designs.length)
+        const hasResolvedFeatureReview = input.featureReviews.some((item) => item.decision !== 'defer')
+        if (!chosen.length && !designs.length && !hasResolvedFeatureReview)
           throw new ApiError(422, 'REVIEW_EMPTY', 'Select geometry or a design proposal')
         const compiled = reviewModel(
           current.document,
@@ -209,7 +213,11 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
           current.revision,
         )
         if (action === 'preview') return { ...compiled, revision: current.revision }
-        const converted = compiled.document
+        const converted = persistProjectFeatureDecisions(
+          compiled.document,
+          row.result,
+          input.featureReviews,
+        )
         const changes = compactDocumentChanges(current.document, converted)
         if (!changes.length || changes.length > 512)
           throw new ApiError(422, 'REVIEW_BATCH_SIZE', 'Accept a smaller set of candidates')
@@ -220,7 +228,8 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
           entityId: source.levelId,
           payload: { changes },
         })
-        await tx`UPDATE analyses SET status='accepted',reviewed_by=${actor.id},accepted_revision=${accepted.revision},
+        const reviewedResult = persistFeatureReviews(row.result, input.featureReviews)
+        await tx`UPDATE analyses SET result=${reviewedResult}::jsonb,status='accepted',reviewed_by=${actor.id},accepted_revision=${accepted.revision},
         review_operation_id=${input.operationId},review_hash=${checksum(input)} WHERE id=${analysisId}`
         await audit(tx, actor, row.project_id, 'analysis.accepted', context.get('requestId'), {
           analysisId,

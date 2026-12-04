@@ -22,6 +22,7 @@ export function originGuard(config: Config): MiddlewareHandler<ApiEnv> {
 }
 export function sessionGuard(db: Database, config: Config): MiddlewareHandler<ApiEnv> {
   return async (context, next) => {
+    if (context.req.method === 'GET' && context.req.path === '/api/v1/billing/plans') return next()
     const actor = await authenticate(db, getCookie(context, config.COOKIE_NAME))
     context.set('actor', actor)
     await extendSession(db, actor, config)

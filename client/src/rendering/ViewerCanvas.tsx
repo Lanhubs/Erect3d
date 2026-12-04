@@ -30,6 +30,7 @@ export function ViewerCanvas({
   startup,
   toggleDoor,
   walk,
+  onRendered,
 }: {
   benchmark?: {
     renderer: RendererChoice
@@ -56,6 +57,7 @@ export function ViewerCanvas({
   startup: ReturnType<typeof useRendererStartup>
   toggleDoor: (id: string) => void
   walk: WalkSession
+  onRendered?: () => void
 }) {
   const report = (snapshot: GraphicsSnapshot) => {
     benchmark?.report?.(snapshot)
@@ -84,6 +86,8 @@ export function ViewerCanvas({
               onResolution={display.setRenderDpr}
               onPrepared={startup.prepared}
               onFailure={startup.failure}
+              onRendered={onRendered}
+              renderKey={building}
               report={import.meta.env.DEV ? report : undefined}
             >
               {import.meta.env.DEV && benchmark?.minimal ? (

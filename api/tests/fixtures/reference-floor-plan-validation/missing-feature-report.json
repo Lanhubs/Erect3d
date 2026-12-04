@@ -1,0 +1,12 @@
+{
+  "status": "not-run",
+  "sourceSha256": "0c3d9631a2c5f6f9c5395235db39bb01eca7b880e83ef0647ce57ebfc1270c26",
+  "issues": [
+    {
+      "code": "MODEL_INPUT_REQUIRED",
+      "message": "No generated 3D project or final corrected project was supplied. Feature-to-model completeness checks cannot be claimed."
+    }
+  ],
+  "missingFeatures": [],
+  "note": "An empty missingFeatures list means not assessed, not complete."
+}

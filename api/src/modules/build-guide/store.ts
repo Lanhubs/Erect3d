@@ -46,6 +46,7 @@ function mapRow(row: GuideRow): SavedConstructionGuide {
 export async function saveConstructionGuide(
   db: Database,
   input: {
+    id?: string
     projectId: string
     actorId: string
     buildingId: string
@@ -56,7 +57,7 @@ export async function saveConstructionGuide(
     jobId?: string | null
   },
 ): Promise<SavedConstructionGuide> {
-  const id = newId('guide')
+  const id = input.id ?? newId('guide')
   const [row] = await db<GuideRow[]>`INSERT INTO construction_guides(
       id, project_id, actor_id, building_id, model_revision, plan, estimate, narrative, job_id
     ) VALUES (

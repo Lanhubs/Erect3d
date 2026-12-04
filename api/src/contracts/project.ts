@@ -19,6 +19,7 @@ import {
 } from './elements'
 import { fence, roof, roofSection } from './roof-site'
 import { visionSchema } from './vision'
+import { featureReviewDecision } from './feature-inventory'
 export type { Project, Building, Level, Point } from '../../../client/src/domain/types'
 
 export const furniture = z
@@ -167,6 +168,32 @@ export const projectSchema: z.ZodType<Project> = z
           })
           .strict(),
       )
+      .optional(),
+    featureDecisions: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(512),
+            sourceId: id,
+            featureId: id,
+            category: z.string().min(1).max(80),
+            subtype: z.string().max(120).optional(),
+            sourceBounds: z
+              .object({
+                x: z.number().min(0).max(1),
+                y: z.number().min(0).max(1),
+                width: z.number().min(0).max(1),
+                height: z.number().min(0).max(1),
+              })
+              .strict()
+              .optional(),
+            decision: featureReviewDecision.exclude(['defer']),
+            note: z.string().trim().min(1).max(1000).optional(),
+          })
+          .strict()
+          .refine((decision) => decision.decision !== 'modify' || Boolean(decision.note)),
+      )
+      .max(3000)
       .optional(),
     buildPlan: buildPlanSchema.optional(),
   })

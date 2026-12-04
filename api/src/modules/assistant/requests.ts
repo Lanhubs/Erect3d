@@ -14,6 +14,7 @@ import { assistantEvent } from './events'
 import { assistantModel } from './provider'
 import { resolveAssistantFloor } from '../../../../client/src/domain/assistantFloor'
 import { creationScope } from '../../../../client/src/domain/assistantCreation'
+import { billingEnforced, reserveOperationCredit } from '../billing/credits'
 export async function requestAssistant(
   db: Database,
   config: Config,
@@ -71,6 +72,7 @@ export async function requestAssistant(
     if (usage.count >= config.AI_DAILY_LIMIT)
       throw new ApiError(429, 'AI_QUOTA', 'Your daily design allowance is used')
     const runId = await enqueue(tx, actor, projectId, 'assistant.edit', { ...input, scope }, requestId)
+    if (billingEnforced(config)) await reserveOperationCredit(tx, actor.id, 'create', 'job', runId)
     await tx`UPDATE jobs SET max_attempts=1 WHERE id=${runId}`
     await tx`INSERT INTO assistant_runs(id,thread_id,project_id,actor_id,base_revision,scope,plan_source_ids)
       VALUES (${runId},${thread.id},${projectId},${actor.id},${input.baseRevision},${scope}::jsonb,${input.planSourceIds}::jsonb)`

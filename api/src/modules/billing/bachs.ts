@@ -20,8 +20,11 @@ export async function createBachsSubscriptionCheckout(
 ) {
   const client = createBachsClient(config)
   if (!client) throw new Error('BACHS_API_KEY is not configured')
-  const productId =
-    input.plan.id === 'personal' ? config.BACHS_PRODUCT_PERSONAL : config.BACHS_PRODUCT_PREMIUM
+  const productId = {
+    personal: config.BACHS_PRODUCT_PERSONAL,
+    plus: config.BACHS_PRODUCT_PLUS,
+    premium: config.BACHS_PRODUCT_PREMIUM,
+  }[input.plan.id]
   const metadata = {
     user_id: input.user.id,
     plan_id: input.plan.id,
