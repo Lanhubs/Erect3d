@@ -1,64 +1,17 @@
 import { useMemo } from 'react'
-import { Quaternion, Vector3 } from 'three'
 import type { Point, Roof } from '../domain/types'
-import { clipRoofLayout } from '../geometry/roofFootprint'
+import { footprintRoofLayout } from '../geometry/polyRoof'
 import { roofOverhang } from '../geometry/roofOverhang'
 import { roofLayout, type RoofBounds, type Vertex } from '../geometry/roof'
 import { Surface } from './RoofPanelSurface'
 import { CrossRoofSurface } from './CrossRoofSurface'
 import { roofClosurePanels } from '../geometry/roofClosure'
 import { clipRoofEdges } from '../geometry/roofEdges'
-
-function Fascia({ a, b, depth, color }: { a: Vertex; b: Vertex; depth: number; color: string }) {
-  const direction = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  const length = direction.length()
-  if (length < 0.01) return null
-  const rotation = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), direction.normalize())
-  return (
-    <mesh
-      position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - depth / 2, (a[2] + b[2]) / 2]}
-      quaternion={rotation}
-      castShadow
-      receiveShadow
-    >
-      <boxGeometry args={[length, depth, 0.12]} />
-      <meshStandardMaterial color={color} metalness={0.28} roughness={0.55} />
-    </mesh>
-  )
-}
-
-function Edge({ a, b, radius, color }: { a: Vertex; b: Vertex; radius: number; color: string }) {
-  const direction = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  const length = direction.length()
-  const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize())
-  return (
-    <mesh
-      position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]}
-      quaternion={rotation}
-      castShadow
-    >
-      <cylinderGeometry args={[radius, radius, length, 8]} />
-      <meshStandardMaterial color={color} metalness={0.25} roughness={0.4} />
-    </mesh>
-  )
-}
-
-function FrameMember({ a, b }: { a: Vertex; b: Vertex }) {
-  const direction = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  const length = direction.length()
-  const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize())
-  return (
-    <mesh
-      position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]}
-      quaternion={rotation}
-      castShadow
-      receiveShadow
-    >
-      <boxGeometry args={[0.16, length, 0.16]} />
-      <meshStandardMaterial color="#59666a" metalness={0.58} roughness={0.48} />
-    </mesh>
-  )
-}
+import { FASCIA_THICKNESS, ROOF_THICKNESS, roofEaveHeight } from '../geometry/roofSeat'
+import { Edge, FasciaBand, FrameMember } from './RoofMembers'
+import { RoofDrainage } from './RoofDrainage'
+import { validateRoofLayout, roofPlanArea } from '../geometry/roofValidation'
+import { SceneIssue } from './SceneIssue'
 
 function RoofFraming({
   bounds,
@@ -82,8 +35,10 @@ function RoofFraming({
   const side0 = alongX ? bounds.minZ : bounds.minX,
     side1 = alongX ? bounds.maxZ : bounds.maxX
   const middle = (side0 + side1) / 2,
-    eave = bounds.top - 0.18
-  const ridge = eave + ((side1 - side0) / 2) * Math.tan((roof.pitch * Math.PI) / 180)
+    pitch = Math.tan((roof.pitch * Math.PI) / 180),
+    surfaceEave = roofEaveHeight(bounds, roof),
+    eave = surfaceEave + roof.overhang * pitch - ROOF_THICKNESS
+  const ridge = surfaceEave + ((side1 - side0) / 2 + roof.overhang) * pitch - ROOF_THICKNESS
   const chord = bounds.top - 0.85
   const positions = Array.from(
     { length: Math.max(0, Math.floor((max - min) / spacing)) },
@@ -112,7 +67,7 @@ function RoofFraming({
 
 function ArenaVaultDetails({ bounds, roof }: { bounds: RoofBounds; roof: Roof }) {
   if (roof.shape !== 'arena-vault') return null
-  const { minX, maxX, minZ, maxZ, top } = bounds
+  const { minX, maxX, minZ, maxZ } = bounds
   const x0 = minX - roof.overhang,
     x1 = maxX + roof.overhang
   const z0 = minZ - roof.overhang,
@@ -123,7 +78,7 @@ function ArenaVaultDetails({ bounds, roof }: { bounds: RoofBounds; roof: Roof })
     half = span / 2
   const pitch = Math.tan((roof.pitch * Math.PI) / 180)
   const rise = Math.max(1.2, Math.min(half * Math.max(0.2, pitch * 1.15), 18))
-  const eave = top + (roof.elevationOffset || 0) + 0.12
+  const eave = roofEaveHeight(bounds, roof)
   const cx = (x0 + x1) / 2,
     cz = (z0 + z1) / 2
   const skylightLen = len * 0.58,
@@ -233,6 +188,10 @@ export function RoofAssembly({
   voids = [],
   closureRings,
   infill = true,
+  drainage = true,
+  downpipeBottom = 0,
+  issueId = 'roof',
+  openClosure = false,
 }: {
   bounds: RoofBounds
   roof: Roof
@@ -241,47 +200,87 @@ export function RoofAssembly({
   voids?: Point[][]
   closureRings?: Point[][]
   infill?: boolean
+  drainage?: boolean
+  downpipeBottom?: number
+  issueId?: string
+  openClosure?: boolean
 }) {
   const boundary = useMemo(
     () => (footprint ? roofOverhang(footprint, roof.overhang) : undefined),
     [footprint, roof.overhang],
   )
-  const layout = useMemo(() => {
-    const full = roofLayout(bounds, roof)
-    return boundary ? clipRoofLayout(full, boundary, voids) : full
-  }, [bounds, roof, boundary, voids])
-  const closures = useMemo(
+  const layout = useMemo(
     () =>
-      footprint ? roofClosurePanels(closureRings || [footprint, ...voids], layout.faces, bounds.top) : [],
-    [footprint, voids, closureRings, layout.faces, bounds.top],
+      footprint ? footprintRoofLayout(footprint, roof, bounds.top, voids, bounds) : roofLayout(bounds, roof),
+    [bounds, roof, footprint, voids],
+  )
+  const supports = useMemo(
+    () =>
+      footprint
+        ? closureRings || [footprint, ...voids]
+        : [
+            [
+              { x: bounds.minX, z: bounds.minZ },
+              { x: bounds.maxX, z: bounds.minZ },
+              { x: bounds.maxX, z: bounds.maxZ },
+              { x: bounds.minX, z: bounds.maxZ },
+            ],
+          ],
+    [footprint, voids, closureRings, bounds],
+  )
+  const closures = useMemo(
+    () => roofClosurePanels(supports, layout.faces, bounds.top, !openClosure),
+    [supports, layout.faces, bounds.top, openClosure],
+  )
+  const expectedArea = useMemo(() => {
+    const ring = boundary || [
+      { x: bounds.minX - roof.overhang, z: bounds.minZ - roof.overhang },
+      { x: bounds.maxX + roof.overhang, z: bounds.minZ - roof.overhang },
+      { x: bounds.maxX + roof.overhang, z: bounds.maxZ + roof.overhang },
+      { x: bounds.minX - roof.overhang, z: bounds.maxZ + roof.overhang },
+    ]
+    return Math.max(0, roofPlanArea(ring) - voids.reduce((sum, hole) => sum + roofPlanArea(hole), 0))
+  }, [boundary, voids, bounds, roof.overhang])
+  const issues = useMemo(
+    () => validateRoofLayout(layout, expectedArea, supports, bounds.top, !openClosure),
+    [layout, expectedArea, supports, bounds.top, openClosure],
   )
   const x0 = bounds.minX - roof.overhang,
     x1 = bounds.maxX + roof.overhang
   const z0 = bounds.minZ - roof.overhang,
     z1 = bounds.maxZ + roof.overhang
+  const fasciaEdges = [...layout.eaves, ...(layout.barge ?? [])],
+    fasciaDepth = roof.fasciaDepth ?? 0.18,
+    fasciaThickness = roof.fasciaThickness ?? FASCIA_THICKNESS,
+    hasFascia = fasciaDepth > 0 && fasciaThickness > 0 && fasciaEdges.length > 0
   return (
     <group>
+      <SceneIssue id={issueId} message={issues.map((issue) => issue.message).join(' ')} />
       <RoofFraming bounds={bounds} roof={roof} spacing={framingSpacing} footprint={footprint} voids={voids} />
-      {footprint || roof.shape === 'cross-gable' || roof.shape === 'cross-hip' ? (
-        <CrossRoofSurface faces={layout.faces} roof={roof} bounds={bounds} infill={!footprint && infill} />
-      ) : (
-        layout.faces.map((face, i) => <Surface key={`face-${i}`} vertices={face} roof={roof} />)
-      )}
-      {infill &&
-        (footprint ? closures : layout.gables).map((face, i) => (
-          <Surface key={`gable-${i}`} vertices={face} roof={roof} gable />
-        ))}
-      {layout.eaves.map(([a, b], i) => (
-        <Fascia
-          key={`fascia-${i}`}
-          a={a}
-          b={b}
-          depth={roof.fasciaDepth ?? 0.18}
+      <CrossRoofSurface faces={layout.faces} roof={roof} showSides={!hasFascia} />
+      {infill && closures.map((face, i) => <Surface key={`gable-${i}`} vertices={face} roof={roof} gable />)}
+      {hasFascia && (
+        <FasciaBand
+          edges={fasciaEdges}
+          faces={layout.faces}
+          depth={fasciaDepth}
+          thickness={fasciaThickness}
           color={roof.material === 'clay-tile' ? '#765e50' : '#59666a'}
         />
-      ))}
-      {layout.ridge.map(([a, b], i) => (
+      )}
+      <RoofDrainage
+        eaves={layout.eaves}
+        supports={supports}
+        fasciaDepth={fasciaDepth}
+        fasciaThickness={fasciaThickness}
+        bottom={downpipeBottom}
+        enabled={drainage && !['hidden', 'terrace', 'arena-vault'].includes(roof.shape)}
+      />
+      {[...layout.ridge, ...(layout.hips ?? [])].map(([a, b], i) => (
         <Edge key={`ridge-${i}`} a={a} b={b} radius={0.035} color={roof.color} />
+      ))}
+      {(layout.valleys ?? []).map(([a, b], i) => (
+        <Edge key={`valley-${i}`} a={a} b={b} radius={0.022} color="#59666a" />
       ))}
       <ArenaVaultDetails bounds={bounds} roof={roof} />
       {(roof.shape === 'hidden' || roof.shape === 'terrace') && boundary

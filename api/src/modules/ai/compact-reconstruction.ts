@@ -1,13 +1,16 @@
 import { architecturalRequirements } from '../../contracts/architectural-requirements'
 import { typology } from '../../contracts/architecture'
+import { roomCategory } from '../../contracts/room-categories'
 import { windowConstructionSchema } from '../../contracts/opening-construction'
 import { z } from 'zod'
 import { intelligenceSchema, type Candidate } from '../../contracts/analysis'
+import { understandingSchema } from '../../contracts/understanding'
 import { furnitureTypes } from '../../../../client/src/furniture/types'
 import { visionSchema } from '../../contracts/vision'
 import { compactGenerationSchema } from './compact-schema'
 import { classifyStrokes, confirmedSourceSymbols } from './stroke-classification'
 import { labelReadingWire, canonicalLabelReadings } from './label-wire'
+import { isMeasuredWall } from './measurement-reference'
 const coord = z.number().min(0).max(1),
   point = z.tuple([coord, coord]),
   points = z.array(point).min(1).max(1024)
@@ -27,6 +30,13 @@ export const compactReconstruction = z
     buildingType: typology,
     footprint: points,
     vision: visionSchema.optional(),
+    /** The drawing conventions the reading relies on, and the circulation it establishes. */
+    conventions: z.array(z.string().max(500)).max(20).optional(),
+    circulation: z.array(z.string().max(500)).max(20).optional(),
+    /** Storey heights the source or the drawing's own notes establish. */
+    levelHeights: understandingSchema.shape.levelHeights,
+    /** The roof the footprint and typology imply, before any design proposal. */
+    roof: understandingSchema.shape.roofIntent,
     boundaries: z
       .array(z.object({ ...entity, curve: curve.optional() }).strict())
       .max(200)
@@ -55,6 +65,10 @@ export const compactReconstruction = z
       .max(1000),
     wallRefs: z.array(z.number().int().nonnegative().max(1999)).max(1000).optional(),
     classification: z.literal('wall-refs-v1').optional(),
+    /** The vector walls the reading keeps. A vector wall is addressed by its own id, never a ref. */
+    vectorRefs: z.array(z.string().min(1).max(40)).max(600).optional(),
+    /** How each open question in the drawing was read, and why. */
+    ambiguities: understandingSchema.shape.ambiguities,
     detailRefs: z.array(z.string().min(1).max(160)).max(200).optional(),
     uncertainWallRefs: z.array(z.number().int().nonnegative().max(1999)).max(1000).optional(),
     strokeLabels: z.record(z.string(), z.string().regex(/^[012]*$/)).optional(),
@@ -96,7 +110,7 @@ export const compactReconstruction = z
           .object({
             ...entity,
             name: z.string().max(200),
-            roomCategory: z.enum(['basketball-court', 'football-pitch', 'table-tennis-hall']).optional(),
+            roomCategory: roomCategory.optional(),
           })
           .strict(),
       )
@@ -132,6 +146,15 @@ export const compactReconstruction = z
   })
   .strict()
 const imagePoint = ([x, y]: [number, number]) => ({ x, y })
+
+/** The vector walls the reading keeps, taken from the exact geometry the drawing stated. */
+function keptVectorWalls(refs: string[] | undefined, measurements: Candidate[]): Candidate[] {
+  if (!refs?.length) return []
+  const wanted = new Set(refs)
+  return measurements
+    .filter((item) => item.id.startsWith('vx_') && item.kind === 'wall' && wanted.has(item.id))
+    .map((item) => ({ ...item, confidence: 0.8, needsReview: true as const }))
+}
 export function expandReconstruction(value: unknown, measurements: Candidate[] = []) {
   const parsed = compactReconstruction.parse(value)
   const candidate = (
@@ -147,7 +170,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     uncertainties: ['Vertical dimensions are defaults unless independently established.'],
     needsReview: true,
   })
-  const measured = measurements.filter((item) => item.kind === 'wall')
+  const measured = measurements.filter(isMeasuredWall)
   const { labels, selected } = classifyStrokes(parsed, measured.length)
   const references = selected.map((ref) => {
     const wall = measured[ref]
@@ -161,6 +184,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
   })
   const candidates = [
     ...references,
+    ...keptVectorWalls(parsed.vectorRefs, measurements),
     ...confirmedSourceSymbols(parsed.detailRefs, measurements),
     ...(parsed.boundaries || []).map((item) => candidate(item, 'architectural-boundary')),
     ...parsed.walls.map((item) => candidate(item, 'wall')),
@@ -199,9 +223,12 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     understanding: {
       buildingType: parsed.buildingType,
       footprint: parsed.footprint.map(imagePoint),
-      conventions: [],
-      circulation: [],
+      conventions: parsed.conventions || [],
+      circulation: parsed.circulation || [],
       uncertainties: parsed.warnings.slice(0, 20),
+      ...(parsed.ambiguities ? { ambiguities: parsed.ambiguities } : {}),
+      ...(parsed.levelHeights ? { levelHeights: parsed.levelHeights } : {}),
+      ...(parsed.roof ? { roofIntent: parsed.roof } : {}),
       scale: parsed.scale
         ? {
             ...parsed.scale,
@@ -220,7 +247,7 @@ export function compactMeasurements(items: Candidate[]) {
   // prompt removes floating-point noise; erected geometry retains original precision.
   const short = (number: number) => Number(number.toFixed(6))
   return items
-    .filter((item) => item.kind === 'wall')
+    .filter(isMeasuredWall)
     .map((item, ref) => [
       ref,
       ...item.points.flatMap(({ x, y }) => [short(x), short(y)]),

@@ -4,6 +4,7 @@ import { createApp } from '../src/app'
 import { newId } from '../src/security/tokens'
 import type { Project } from '../src/contracts/project'
 import type { ObjectStore } from '../src/storage/objects'
+import { assertObjectKey, keyFromLocalUrl, localObjectUrl } from '../src/storage/object-url'
 import { unpackSource } from '../src/storage/archive'
 import type { PlanIntelligenceProvider } from '../src/modules/ai/provider'
 import type { EditingProvider } from '../src/modules/assistant/provider'
@@ -131,6 +132,12 @@ export class MemoryStore implements ObjectStore {
   }
   downloadUrl(key: string) {
     return `https://storage.example.test/get/${key}`
+  }
+  objectUrl(key: string) {
+    return localObjectUrl(key)
+  }
+  keyFromUrl(url: string) {
+    return assertObjectKey(keyFromLocalUrl(url))
   }
   async read(key: string, maximum: number) {
     const value = this.objects.get(key)

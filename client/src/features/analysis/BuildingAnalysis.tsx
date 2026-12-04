@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import { validateBuildingCoordination } from '../../domain/buildingCoordination'
 import type { Building, Level } from '../../domain/types'
 import { buildingQuantities } from '../../geometry/quantities'
 import { formatArea, type Unit } from '../../geometry/units'
+import { BuildGuideEntry } from '../buildGuide/BuildGuideEntry'
 import { AnalysisPanel } from './AnalysisPanel'
 
 export function BuildingAnalysis({
@@ -15,6 +17,7 @@ export function BuildingAnalysis({
 }) {
   const [scope, setScope] = useState<'building' | 'level'>('building')
   const totals = useMemo(() => buildingQuantities(building), [building])
+  const coordination = useMemo(() => validateBuildingCoordination(building), [building])
   return (
     <section className="building-analysis">
       <div className="analysis-scope">
@@ -25,6 +28,11 @@ export function BuildingAnalysis({
           {active.name}
         </button>
       </div>
+      {scope === 'building' && (
+        <BuildGuideEntry building={building} className="build-guide-trigger">
+          Build guide &amp; budget…
+        </BuildGuideEntry>
+      )}
       {scope === 'level' ? (
         <AnalysisPanel level={active} unit={unit} />
       ) : (
@@ -73,6 +81,18 @@ export function BuildingAnalysis({
                   </div>
                 ))}
               </dl>
+            </article>
+            <article>
+              <h2>Multi-storey coordination</h2>
+              {coordination.length === 0 ? (
+                <p>All floor datums, stairs, headroom, and site bounds are coordinated.</p>
+              ) : (
+                <ul>
+                  {coordination.map((issue, idx) => (
+                    <li key={`${issue.kind}:${idx}`}>{issue.message}</li>
+                  ))}
+                </ul>
+              )}
             </article>
           </div>
         </div>

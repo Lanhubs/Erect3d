@@ -1,7 +1,27 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 import type { RoofMaterial } from '../domain/types'
+import { pbrSurfaceMaps } from './pbrMaps'
 
 const cache = new Map<RoofMaterial, CanvasTexture>()
+
+export function roofSurfaceProperties(material: RoofMaterial) {
+  const metal = ['standing-seam', 'long-span-metal', 'corrugated', 'stone-coated-metal'].includes(material)
+  const metalness = material === 'standing-seam' || material === 'long-span-metal' ? 0.42 : metal ? 0.3 : 0.04
+  const roughness =
+    material === 'membrane'
+      ? 0.82
+      : material === 'standing-seam'
+        ? 0.36
+        : material === 'long-span-metal' || material === 'corrugated'
+          ? 0.48
+          : 0.84
+  return {
+    map: roofTexture(material),
+    ...pbrSurfaceMaps(material, 1, 1),
+    metalness,
+    roughness,
+  }
+}
 
 export function roofTexture(material: RoofMaterial) {
   const cached = cache.get(material)

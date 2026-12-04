@@ -73,6 +73,7 @@ storage backends registered so the list does not depend on local credentials.
 - `POST /api/v1/projects/:projectId/assistant/messages`
 - `POST /api/v1/projects/:projectId/assistant/runs/:runId/apply`
 - `POST /api/v1/projects/:projectId/assistant/runs/:runId/cancel`
+- `POST /api/v1/projects/:projectId/build-guide/narrative`
 - `POST /api/v1/projects/:projectId/cad/convert`
 - `POST /api/v1/projects/:projectId/comments`
 - `POST /api/v1/projects/:projectId/exports`

@@ -56,6 +56,30 @@ it only when built with `--build-arg WITH_LIBREDWG=1`:
 docker compose build --build-arg WITH_LIBREDWG=1 && docker compose up -d
 ```
 
+### Installing the converter on the host
+
+The same two binaries work without the container, so a local run reads DWG too. LibreDWG builds
+from source in MSYS2 on Windows:
+
+```
+pacman -S --needed base-devel git autoconf automake libtool texinfo
+git clone https://github.com/LibreDWG/libredwg.git
+cd libredwg && ./autogen.sh
+./configure --disable-bindings --disable-shared --enable-static --disable-werror --disable-dependency-tracking
+make && make install
+```
+
+`dwg2dxf` and `dxf2dwg` then live under the MSYS2 prefix. Copy them and the `libiconv-2.dll`
+they need into one folder, and point the two variables at them:
+
+```
+DWG_CONVERTER_PATH=C:/ProgramData/erect3d/bin/dwg2dxf.exe
+DXF_TO_DWG_CONVERTER_PATH=C:/ProgramData/erect3d/bin/dxf2dwg.exe
+```
+
+`GET /ready` then reports `dwgImport` and `dwgExport` as available, and a DWG upload follows the
+same path as a DXF one: the converter turns it into ASCII DXF and the existing pipeline reads it.
+
 DWG output is R2000 and complex entities can degrade, which is why the format stays labelled
 experimental in the UI and DXF remains the default export.
 

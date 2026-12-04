@@ -1,7 +1,6 @@
 import type { Point, Roof } from '../domain/types'
+import { footprintRoofLayout } from './polyRoof'
 import { roofLayout, type Vertex } from './roof'
-import { clipRoofLayout } from './roofFootprint'
-import { roofOverhang } from './roofOverhang'
 
 function faceArea(vertices: Vertex[]) {
   let area = 0
@@ -28,12 +27,15 @@ export function roofSurfaceArea(
   if (footprint.length < 3) return 0
   const xs = footprint.map((point) => point.x),
     zs = footprint.map((point) => point.z)
-  const layout = roofLayout(
-    { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), top },
-    roof,
-  )
+  const bounds = {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minZ: Math.min(...zs),
+    maxZ: Math.max(...zs),
+    top,
+  }
   const faces = clipped
-    ? clipRoofLayout(layout, roofOverhang(footprint, roof.overhang), voids).faces
-    : layout.faces
+    ? footprintRoofLayout(footprint, roof, top, voids, bounds).faces
+    : roofLayout(bounds, roof).faces
   return faces.reduce((sum, face) => sum + faceArea(face), 0)
 }

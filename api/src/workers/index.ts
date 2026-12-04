@@ -2,6 +2,7 @@ import { readConfig } from '../config/env'
 import { createServices } from '../config/services'
 import { Worker } from './runner'
 import { closeIncidentReporting, startIncidentReporting } from '../monitoring'
+import { reportSchemaStatus } from '../middleware/readiness'
 import { log } from '../logging'
 const config = readConfig()
 startIncidentReporting(config)
@@ -13,7 +14,9 @@ const services = createServices(config),
     services.provider,
     services.metrics,
     services.editingProvider,
+    services.guideProvider,
   )
+await reportSchemaStatus(services.db)
 const controller = new AbortController()
 const stop = () => {
   worker.stop()

@@ -1,10 +1,23 @@
-import { createContext, useContext, useEffect, useRef, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { InstancedMesh, Mesh } from 'three'
-import { qualityProfiles, type QualityMode, type QualityTier } from './graphicsQuality'
+import {
+  adaptQualityWindow,
+  collectGraphicsSnapshot,
+  qualityProfiles,
+  type ExtraInfo,
+  type GraphicsSnapshot,
+  type QualityMode,
+  type QualityTier,
+} from './graphicsQuality'
+import {
+  getCachedWebGpuAvailability,
+  probeHardwareProfile,
+  selectAutoQualityTier,
+} from './hardwareCapabilities'
 import { RenderResourceScope } from './RenderResources'
 import { GraphicsPreparation } from './GraphicsPreparation'
 import { PresentationPipeline } from './PresentationPipeline'
+export type { GraphicsSnapshot } from './graphicsQuality'
 
 export const GraphicsSettings = createContext({
   tier: 'balanced' as QualityTier,
@@ -12,34 +25,6 @@ export const GraphicsSettings = createContext({
   shadows: true,
 })
 export const useGraphicsSettings = () => useContext(GraphicsSettings)
-export type GraphicsSnapshot = {
-  backend: string
-  fps: number
-  frameMS: number
-  p95: number
-  cpuMS: number
-  dpr: number
-  calls: number
-  triangles: number
-  instances: number
-  objects: number
-  textures: number
-  geometries: number
-  targets: number | null
-  memoryMB: number | null
-  tier: QualityTier
-  drawingWidth?: number
-  drawingHeight?: number
-}
-type ExtraInfo = {
-  render: { calls: number; drawCalls?: number; triangles: number }
-  memory: {
-    geometries: number
-    textures: number
-    renderTargets?: number
-    total?: number
-  }
-}
 export function GraphicsRuntime({
   mode,
   optimized = true,
@@ -48,6 +33,7 @@ export function GraphicsRuntime({
   onPrepared,
   onFailure,
   fixedDpr,
+  levelCount = 1,
   sampleAll = false,
   children,
 }: {
@@ -58,11 +44,25 @@ export function GraphicsRuntime({
   onPrepared?: () => void
   onFailure?: () => void
   fixedDpr?: number
+  levelCount?: number
   sampleAll?: boolean
   children: ReactNode
 }) {
   const { gl, scene, setDpr, invalidate } = useThree()
-  const tier: QualityTier = mode === 'auto' ? 'balanced' : mode
+  const [autoTier, setAutoTier] = useState<QualityTier>(() =>
+    selectAutoQualityTier(probeHardwareProfile(), levelCount),
+  )
+  useEffect(() => {
+    let cancelled = false
+    if (mode !== 'auto') return
+    void getCachedWebGpuAvailability().then((status) => {
+      if (!cancelled) setAutoTier(selectAutoQualityTier(probeHardwareProfile(status), levelCount))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [mode, levelCount])
+  const tier: QualityTier = mode === 'auto' ? autoTier : mode
   const skip = useMemo(
     () => new Set(import.meta.env.DEV ? new URLSearchParams(location.search).get('skip')?.split(',') : []),
     [],
@@ -76,6 +76,7 @@ export function GraphicsRuntime({
     started: 0,
     evaluated: 0,
     adapted: 0,
+    slowStreak: 0,
     cpu: 0,
     submissions: 0,
   })
@@ -85,10 +86,8 @@ export function GraphicsRuntime({
   resolution.current = onResolution
   const drawStats = useRef({ calls: 0, triangles: 0 })
   useEffect(() => {
-    const target = mode === 'auto' ? 'balanced' : mode
     const value =
-      fixedDpr ??
-      (target === 'high' ? 2 : Math.min(window.devicePixelRatio || 1, qualityProfiles[target].maxDpr))
+      fixedDpr ?? (tier === 'high' ? 2 : Math.min(window.devicePixelRatio || 1, qualityProfiles[tier].maxDpr))
     setDpr(value)
     resolution.current?.(value)
     sample.current = {
@@ -96,11 +95,12 @@ export function GraphicsRuntime({
       started: performance.now(),
       evaluated: 0,
       adapted: 0,
+      slowStreak: 0,
       cpu: 0,
       submissions: 0,
     }
     invalidate()
-  }, [mode, gl, setDpr, invalidate, fixedDpr])
+  }, [tier, gl, setDpr, invalidate, fixedDpr])
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const original = gl.render
@@ -139,32 +139,31 @@ export function GraphicsRuntime({
     const mean = sorted.reduce((sum, value) => sum + value, 0) / sorted.length
     const info = gl.info as unknown as ExtraInfo,
       memory = info.memory.total
-    if (import.meta.env.DEV && latest.current) {
-      let instances = 0,
-        objects = 0
-      scene.traverseVisible((object) => {
-        if (object instanceof Mesh) objects++
-        if (object instanceof InstancedMesh) instances += object.count
-      })
-      latest.current({
-        backend: gl.domElement.dataset.graphicsEngine || 'unknown',
-        fps: 1000 / mean,
-        frameMS: mean,
-        p95: sorted[Math.floor(sorted.length * 0.95)],
-        cpuMS: state.cpu / Math.max(1, state.frames.length),
+    const memoryMB = memory === undefined ? 0 : memory / 1048576
+    if (optimized && fixedDpr === undefined) {
+      const adapt = adaptQualityWindow({
         dpr: gl.getPixelRatio(),
-        calls: drawStats.current.calls,
-        triangles: drawStats.current.triangles,
-        instances,
-        objects,
-        textures: info.memory.textures,
-        geometries: info.memory.geometries,
-        targets: info.memory.renderTargets ?? null,
-        memoryMB: memory === undefined ? null : memory / 1048576,
+        frameMS: mean,
+        memoryMB,
         tier,
-        drawingWidth: gl.domElement.width,
-        drawingHeight: gl.domElement.height,
+        mode,
+        lastAdjustedAt: state.adapted,
+        slowStreak: state.slowStreak,
+        now,
       })
+      state.slowStreak = adapt.slowStreak
+      if (adapt.adjusted) {
+        state.adapted = now
+        if (adapt.nextTier) setAutoTier(adapt.nextTier)
+        if (adapt.nextDpr !== undefined) {
+          setDpr(adapt.nextDpr)
+          resolution.current?.(adapt.nextDpr)
+          invalidate()
+        }
+      }
+    }
+    if (import.meta.env.DEV && latest.current) {
+      latest.current(collectGraphicsSnapshot(gl, scene, sorted, mean, state.cpu, drawStats.current, tier))
     }
     state.frames = []
     state.evaluated = now

@@ -19,7 +19,7 @@ export function useRendererStartup(choice: RendererChoice) {
     setInitializing(true)
     const timer = setTimeout(() => {
       if (!owner.ready) setSlow(true)
-    }, 15000)
+    }, 10000)
     // R3F owns an adopted renderer. Only an initialization that finishes after
     // cancellation is ours to dispose; disposing an adopted context here breaks
     // Strict Mode / hot refresh while the existing Canvas is still mounted.

@@ -48,8 +48,8 @@ async function proposal(completion = false, removal = false) {
   await createProject(h.app, owner, project)
   const key = `private/${project.id}/${assetId}`
   await store.write(key, bytes)
-  await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-    VALUES (${assetId},${project.id},${owner.id},${key},'Synthetic','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 100, height: 100, orientation: 1 }}::jsonb)`
+  await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+    VALUES (${assetId},${project.id},${owner.id},${store.objectUrl(key)},'Synthetic','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 100, height: 100, orientation: 1 }}::jsonb)`
   const input = {
     sourceAssetId: assetId,
     sourceId,

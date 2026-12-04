@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FiLayers, FiUpload, FiGrid, FiFeather, FiBox, FiSliders } from 'react-icons/fi'
+import { FiLayers, FiGrid, FiFeather, FiBox, FiSliders, FiUploadCloud } from 'react-icons/fi'
 import { useOverlay } from './useOverlay'
 export const panels = [
   {
@@ -11,7 +11,7 @@ export const panels = [
   {
     id: 'source',
     label: 'Source & reconstruction',
-    icon: FiUpload,
+    icon: FiUploadCloud,
     keywords: 'import replace image pdf scale calibrate reconstruct review detection progress',
   },
   {

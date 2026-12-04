@@ -1,12 +1,15 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
-import { type Matrix4, type InstancedMesh } from 'three'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type Group, type Matrix4, type InstancedMesh } from 'three'
 import type { Level, Selection } from '../domain/types'
 import { furnitureParts, type FurniturePart } from './assets'
+import { furnitureCatalogEntry } from './catalog'
+import { loadNormalizedGltfAsset } from './gltfAssets'
 import { useFurnitureReview } from './reviewState'
 import { materialKey } from './resources'
 import { useRenderResources } from '../rendering/RenderResources'
 import { geometryKey } from './geometry'
 import { partTransform } from './partTransform'
+import type { FurnitureObject } from './types'
 type Instance = { id: string; matrix: Matrix4 }
 function Batch({
   part,
@@ -45,6 +48,44 @@ function Batch({
     ></instancedMesh>
   )
 }
+function GltfFurnitureItem({
+  object,
+  url,
+  select,
+  fallback,
+}: {
+  object: FurnitureObject
+  url: string
+  select: (selection: Selection) => void
+  fallback: () => void
+}) {
+  const [model, setModel] = useState<Group | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void loadNormalizedGltfAsset(url).then((loaded) => {
+      if (cancelled) return
+      if (!loaded) fallback()
+      else setModel(loaded.clone())
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [url, fallback])
+  if (!model) return null
+  return (
+    <group
+      position={[object.position.x, 0, object.position.z]}
+      rotation={[0, (-object.rotation * Math.PI) / 180, 0]}
+      scale={[object.width, object.height, object.depth]}
+      onClick={(event) => {
+        event.stopPropagation()
+        select({ kind: 'furniture', id: object.id })
+      }}
+    >
+      <primitive object={model} />
+    </group>
+  )
+}
 export function FurnitureMeshes({
   level,
   selection,
@@ -55,9 +96,22 @@ export function FurnitureMeshes({
   select: (selection: Selection) => void
 }) {
   const shown = useFurnitureReview((state) => state.shown)
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({})
+  const gltfItems = useMemo(
+    () =>
+      (level.furniture || [])
+        .map((object) => {
+          const url = object.modelUrl || furnitureCatalogEntry(object.type, object.assetId).modelUrl
+          return url && !failedUrls[url] ? { object, url } : null
+        })
+        .filter((item): item is { object: FurnitureObject; url: string } => Boolean(item)),
+    [level.furniture, failedUrls],
+  )
   const batches = useMemo(() => {
+    const gltfIds = new Set(gltfItems.map((item) => item.object.id))
     const groups = new Map<string, { part: FurniturePart; instances: Instance[] }>()
     for (const object of level.furniture || []) {
+      if (gltfIds.has(object.id)) continue
       for (const part of furnitureParts(object)) {
         const key = `${geometryKey(part)}:${materialKey(part)}`
         const batch = groups.get(key) || { part, instances: [] }
@@ -66,13 +120,22 @@ export function FurnitureMeshes({
       }
     }
     return [...groups.entries()]
-  }, [level.furniture])
+  }, [level.furniture, gltfItems])
   if (!shown) return null
   const selected = level.furniture?.find((item) => item.id === selection?.id)
   return (
     <group name="Furniture">
       {batches.map(([key, batch]) => (
         <Batch key={`${key}:${batch.instances.length}`} {...batch} select={select} />
+      ))}
+      {gltfItems.map(({ object, url }) => (
+        <GltfFurnitureItem
+          key={`${object.id}:${url}`}
+          object={object}
+          url={url}
+          select={select}
+          fallback={() => setFailedUrls((prev) => ({ ...prev, [url]: true }))}
+        />
       ))}
       {selected && (
         <mesh

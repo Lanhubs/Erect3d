@@ -88,7 +88,7 @@ export function furnishedHouseSample() {
   place('bedside-table', 3.4, 7.2)
   place('wardrobe', 1.5, 9.45)
   place('bed', 10, 8, 0, 1.6)
-  place('desk', 8, 9.45)
+  place('desk', 8.48, 9.5)
   place('kitchen-cabinet', 9, 0.5, 0, 2.6)
   place('refrigerator', 11.3, 0.6)
   place('kitchen-island', 10, 2.6)

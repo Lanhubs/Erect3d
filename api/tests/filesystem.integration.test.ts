@@ -78,8 +78,8 @@ test('client upload URLs accept large binary bodies, finalize to immutable compa
   expect(
     (await request(h.app, user, `/projects/${project.id}/assets/${upload.assetId}/finalize`, 'POST')).status,
   ).toBe(200)
-  const [asset] = await h.db`SELECT object_key FROM assets WHERE id=${upload.assetId}`
-  const stored = await store.read(asset.object_key, 10000)
+  const [asset] = await h.db`SELECT object_url FROM assets WHERE id=${upload.assetId}`
+  const stored = await store.read(store.keyFromUrl(asset.object_url), 10000)
   expect(stored.length).toBeLessThanOrEqual(bytes.length)
   expect(await sharp(stored).raw().toBuffer()).toEqual(await sharp(bytes).raw().toBuffer())
   await h.app.request(upload.uploadUrl, {
@@ -87,7 +87,7 @@ test('client upload URLs accept large binary bodies, finalize to immutable compa
     headers: { Origin: origin, 'Content-Type': 'image/png' },
     body: new Uint8Array([1, 2]),
   })
-  expect(await store.read(asset.object_key, 10000)).toEqual(stored)
+  expect(await store.read(store.keyFromUrl(asset.object_url), 10000)).toEqual(stored)
   const download = await (
     await request(h.app, user, `/projects/${project.id}/assets/${upload.assetId}/download`)
   ).json()

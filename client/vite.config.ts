@@ -12,7 +12,7 @@ const apiProxy = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), offlineShell()],
+  plugins: [tailwindcss(), react(), offlineShell()],
   css: { postcss: { plugins: [] } },
   server: {
     proxy: {

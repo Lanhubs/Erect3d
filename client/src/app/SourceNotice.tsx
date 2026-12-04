@@ -56,9 +56,9 @@ export function SourceNotice({
           )}
         </div>
       )}
-      {pages > 1 && isPdfMime(source?.mime || '') && (
+      {pages > 1 && (isPdfMime(source?.mime || '') || isCadMime(source?.mime || '')) && (
         <div className="page-choice">
-          PDF page{' '}
+          {isCadMime(source?.mime || '') ? 'Sheet layout' : 'PDF page'}{' '}
           <input
             type="number"
             min="1"

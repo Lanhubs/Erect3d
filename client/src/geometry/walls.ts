@@ -55,11 +55,7 @@ export function wallRect(wall: Wall, solid: Solid) {
     b = atWall(wall, solid.end)
   return {
     center: [(a.x + b.x) / 2, (solid.bottom + solid.top) / 2, (a.z + b.z) / 2] as [number, number, number],
-    size: [solid.end - solid.start + 0.005, solid.top - solid.bottom, wall.thickness] as [
-      number,
-      number,
-      number,
-    ],
+    size: [solid.end - solid.start, solid.top - solid.bottom, wall.thickness] as [number, number, number],
     rotation: -Math.atan2(b.z - a.z, b.x - a.x),
   }
 }
@@ -70,7 +66,7 @@ export function wallRects(wall: Wall, solid: Solid) {
     const b = points[index + 1]
     return {
       center: [(a.x + b.x) / 2, (solid.bottom + solid.top) / 2, (a.z + b.z) / 2] as [number, number, number],
-      size: [distance(a, b) + 0.005, solid.top - solid.bottom, wall.thickness] as [number, number, number],
+      size: [distance(a, b), solid.top - solid.bottom, wall.thickness] as [number, number, number],
       rotation: -Math.atan2(b.z - a.z, b.x - a.x),
     }
   })

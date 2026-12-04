@@ -1,8 +1,20 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { RoofFace } from './roof'
+import type { RoofFace, Vertex } from './roof'
+import { ROOF_THICKNESS } from './roofSeat'
 // Each roof plane has outward/upward winding, physical UVs and a distinct
 // underside. A two-sided textured plane cannot represent a roof soffit.
+function roofUvAxes(a: Vertex, b: Vertex, c: Vertex) {
+  const ab = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+    ac = new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]),
+    normal = new Vector3().crossVectors(ab, ac).normalize()
+  if (normal.y < 0) normal.multiplyScalar(-1)
+  const slope = new Vector3(0, 1, 0).addScaledVector(normal, -normal.y)
+  if (slope.lengthSq() < 1e-10) slope.set(0, 0, 1)
+  slope.normalize()
+  return { across: new Vector3().crossVectors(normal, slope).normalize(), slope }
+}
+
 export function roofSurfaceGeometry(faces: RoofFace[], top = true) {
   const positions: number[] = [],
     uv: number[] = [],
@@ -12,13 +24,13 @@ export function roofSurfaceGeometry(faces: RoofFace[], top = true) {
     const [a, b, c] = face,
       ab = b.map((n, i) => n - a[i]),
       ac = c.map((n, i) => n - a[i])
-    const nx = ab[1] * ac[2] - ab[2] * ac[1],
-      ny = ab[2] * ac[0] - ab[0] * ac[2],
-      nz = ab[0] * ac[1] - ab[1] * ac[0],
-      start = positions.length / 3
+    const ny = ab[2] * ac[0] - ab[0] * ac[2],
+      start = positions.length / 3,
+      axes = roofUvAxes(face[0], face[1], face[2])
     for (const [x, y, z] of face) {
       positions.push(x, y, z)
-      uv.push(Math.abs(nx) > Math.abs(nz) ? z / 2 : x / 2, Math.abs(nx) > Math.abs(nz) ? x / 2 : z / 2)
+      uv.push((x * axes.across.x + y * axes.across.y + z * axes.across.z) / 2)
+      uv.push((x * axes.slope.x + y * axes.slope.y + z * axes.slope.z) / 2)
     }
     for (let i = 1; i < face.length - 1; i++)
       indices.push(...(top && ny < 0 ? [start, start + i + 1, start + i] : [start, start + i, start + i + 1]))
@@ -35,7 +47,7 @@ export function roofSurfaceGeometry(faces: RoofFace[], top = true) {
   geometry.computeBoundingSphere()
   return geometry
 }
-export function roofSoffitGeometry(surface: BufferGeometry, depth = 0.1) {
+export function roofSoffitGeometry(surface: BufferGeometry, depth = ROOF_THICKNESS) {
   const geometry = surface.clone(),
     index = geometry.getIndex()!
   for (let i = 0; i < index.count; i += 3) {

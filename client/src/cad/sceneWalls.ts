@@ -1,6 +1,7 @@
 import type { Door, Level, Wall } from '../domain/types'
 import { atWall, distance, wallLength, wallSubpath, wallTangentAngle } from '../geometry/math'
 import { wallSolids } from '../geometry/walls'
+import { resolveWallJunctions, solidSpans, spanPolygon } from '../geometry/junctions'
 import { cad, type CadEntity, type CadPoint } from './types'
 
 const degrees = (radians: number) => (radians * 180) / Math.PI
@@ -78,10 +79,21 @@ export function wallEntities(level: Level): CadEntity[] {
   const passages = level.passages || [],
     windows = level.windows || [],
     doors = level.doors || [],
+    joins = resolveWallJunctions(level.walls),
     entities: CadEntity[] = []
   for (const wall of level.walls) {
     const solids = wallSolids(wall, doors, windows, passages).filter((solid) => solid.bottom < planCut)
     for (const solid of solids) {
+      if (!wall.curve) {
+        for (const span of solidSpans(wall, solid, joins.get(wall.id)))
+          entities.push({
+            kind: 'polyline',
+            layer: 'A-WALL',
+            points: spanPolygon(span).map(cad),
+            closed: true,
+          })
+        continue
+      }
       const footprint = ribbon(wall, solid.start, solid.end, 'A-WALL')
       if (footprint) entities.push(footprint)
     }

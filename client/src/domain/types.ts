@@ -183,6 +183,7 @@ export type Roof = {
   overhang: number
   ridgeDirection?: 'auto' | 'x' | 'z'
   fasciaDepth?: number
+  fasciaThickness?: number
   elevationOffset?: number
 }
 export type RoofSection = {
@@ -203,6 +204,7 @@ export const defaultRoof: Roof = {
   color: '#5e6970',
   pitch: 24,
   overhang: 0.45,
+  fasciaThickness: 0.045,
 }
 export type FenceMaterial = 'timber' | 'metal' | 'concrete' | 'brick'
 export type SiteFenceGate = {
@@ -297,6 +299,8 @@ export type Project = {
   calibration?: Calibration
   units: 'm' | 'cm' | 'mm'
   interpretation?: Record<string, InterpretationRecord>
+  /** The user's answers for the optional build guide (location, site, quality). */
+  buildPlan?: import('../buildGuide/types').BuildPlan
 }
 export type EntityKind =
   | 'architecture'

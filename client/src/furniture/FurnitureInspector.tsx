@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { uid, type Level, type Selection } from '../domain/types'
 import { useProject } from '../state/project'
 import { furnitureDimensions, furnitureIssues, variants } from './entities'
+import { autoPlaceFurnitureInRoom } from './placement'
 import { furnitureLabel, furnitureTypes, type FurnitureObject, type FurnitureType } from './types'
 export function FurnitureInspector({
   level,
@@ -163,11 +164,31 @@ export function FurnitureInspector({
           Delete furniture
         </button>
       </fieldset>
-      {(message || furnitureIssues(object, level, project?.buildings[0].levels).issues.join(' · ')) && (
-        <div className="inline-error">
-          {message || furnitureIssues(object, level, project?.buildings[0].levels).issues.join(' · ')}
-        </div>
-      )}
+      {(() => {
+        const liveIssues = furnitureIssues(object, level, project?.buildings[0].levels).issues
+        const text = message || liveIssues.join(' · ')
+        if (!text) return null
+        return (
+          <div className="inline-error">
+            <span>{text}</span>
+            {!level.locked && liveIssues.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const placed = autoPlaceFurnitureInRoom(
+                    object,
+                    level,
+                    project?.buildings[0].levels || [level],
+                  )
+                  if (placed) update({ position: placed.position, rotation: placed.rotation })
+                }}
+              >
+                Auto-place
+              </button>
+            )}
+          </div>
+        )
+      })()}
       <small>
         Drag handles in either view. Arrows move; [ / ] rotate; , / . resize. Placement warnings leave your
         chosen position unchanged.

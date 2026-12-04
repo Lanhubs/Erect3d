@@ -1,0 +1,214 @@
+.build-guide-trigger {
+  margin-top: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+.build-guide-modal .cloud-dialog {
+  width: min(1080px, 96vw);
+  max-height: 92vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.build-guide-body {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 4px;
+}
+
+.build-guide-disclaimer {
+  background: #f6efe4;
+  border: 1px solid #d8c9a7;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.build-guide-readiness {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.build-guide-readiness .ok {
+  color: #1c5e2e;
+}
+
+.build-guide-readiness .warn {
+  color: #8a3b00;
+}
+
+.build-guide-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px 16px;
+}
+
+.build-guide-form label {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.build-guide-form input,
+.build-guide-form select {
+  width: 100%;
+}
+
+.build-guide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.build-guide-tabs button[aria-pressed='true'] {
+  background: #20313d;
+  color: #fff;
+  border-color: #20313d;
+}
+
+.build-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.build-guide-table th,
+.build-guide-table td {
+  border: 1px solid #c9ccd1;
+  padding: 4px 7px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.build-guide-table th {
+  background: #f2f0eb;
+}
+
+.build-guide-table td.num,
+.build-guide-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.build-guide-phase {
+  margin: 0 0 14px;
+}
+
+.build-guide-phase h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.build-guide-basis {
+  color: #555;
+  font-size: 12px;
+  margin: 2px 0 0;
+}
+
+.build-guide-warning {
+  color: #8a3b00;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.build-guide-cashflow {
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+}
+
+/* Label, percentage and bar must never share a line box: an inline bar paints
+   its fill over the label. Three columns with a gap keep the number clear. */
+.build-guide-cashflow > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(5em, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+
+.build-guide-cashflow .num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-guide-cashflow .bar {
+  display: block;
+  width: 100%;
+  background: #d9e4ec;
+  border-radius: 3px;
+  overflow: hidden;
+  height: 8px;
+}
+
+.build-guide-cashflow .bar i {
+  display: block;
+  height: 100%;
+  background: #20313d;
+}
+
+.build-guide-rate input {
+  width: 110px;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.build-guide-note {
+  color: #555;
+  font-size: 12.5px;
+  margin: 2px 0 0;
+}
+
+.build-guide-ai {
+  border-top: 1px solid #d7d9dd;
+  padding-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.build-guide-ai h3,
+.build-guide-ai h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.build-guide-ai textarea {
+  width: 100%;
+  font: inherit;
+  padding: 6px;
+}
+
+.build-guide-ai-section {
+  background: #f4f7fa;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.build-guide-ai-section p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.build-guide-ai table button + button {
+  margin-left: 6px;
+}
+
+@media print {
+  .build-guide-form,
+  .build-guide-actions,
+  .build-guide-tabs {
+    display: none;
+  }
+}

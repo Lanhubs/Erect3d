@@ -44,7 +44,7 @@ test('private local label evidence is cached once, survives resume/repair and ca
     },
   ]
   await createProject(h.app, user, project)
-  await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata) VALUES (${assetId},${project.id},${user.id},${`private/${project.id}/${assetId}`},'Synthetic label test','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 700, height: 300, orientation: 1 }}::jsonb)`
+  await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata) VALUES (${assetId},${project.id},${user.id},${h.store!.objectUrl(`private/${project.id}/${assetId}`)},'Synthetic label test','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 700, height: 300, orientation: 1 }}::jsonb)`
   const response = await request(h.app, user, `/projects/${project.id}/analysis`, 'POST', {
     sourceAssetId: assetId,
     sourceId,
@@ -81,7 +81,7 @@ test('private local label evidence is cached once, survives resume/repair and ca
     },
     project,
     level.id,
-    first?.sourceText,
+    { sourceText: first?.sourceText },
   )
   const result = await provider.interpret(
     {

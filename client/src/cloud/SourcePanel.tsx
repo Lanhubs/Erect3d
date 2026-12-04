@@ -14,6 +14,14 @@ import { useReconstruction, reconstructionUpdate, reconstructionStarted } from '
 import { DesignReference } from './DesignReference'
 import { reconstructionContext, sameReconstructionSource } from './reconstructionContext'
 import { useSourceScope } from './useSourceScope'
+import {
+  analysisRequest,
+  panelSettings,
+  recentQuery,
+  recordedSettings,
+  type AnalysisSettings,
+} from './analysisSettings'
+import { resumableAnalysis, type AnalysisTask } from './analysisFlow'
 export function SourcePanel({
   session,
   available,
@@ -56,9 +64,23 @@ export function SourcePanel({
   const [savings, setSavings] = useState<StorageSavings[]>([])
   const [autoApply, setAutoApply] = useState(false),
     [strategy, setStrategy] = useState<'direct' | 'detailed'>('direct')
+  const [analysisSettings, setAnalysisSettings] = useState<AnalysisSettings>()
   const progress = useReconstruction((state) => state.current),
     pending = sameReconstructionSource(progress, context) && progress?.status === 'pending'
   const taskKey = `${record.key}/analysis/${level.id}/${source?.id}`
+  /** What this panel would request now: the options it carries and the settings it is known by. */
+  const panel = () =>
+    panelSettings({
+      mode,
+      complex,
+      region,
+      purpose,
+      engine,
+      strategy,
+      designMode,
+      architectureCompletion: completion,
+      referenceAssetId: designMode === 'creative' ? building.designReference?.assetId : undefined,
+    })
   useEffect(() => {
     let alive = true
     setAssetId('')
@@ -67,6 +89,7 @@ export function SourcePanel({
     setRegion(undefined)
     setSavings([])
     setPurpose('rebuild')
+    setAnalysisSettings(undefined)
     if (source) {
       sourceLinks(project.id)
         .then((links) => {
@@ -75,18 +98,28 @@ export function SourcePanel({
         .catch((error) => {
           if (alive) setError(error.message)
         })
-      getTask<{ analysisId?: string }>(taskKey)
+      getTask<AnalysisTask>(taskKey)
         .then(async (task) => {
+          const { options, settings } = panel()
           const recent =
             (await api
               .request<{ analysisId: string } | null>(
-                `/projects/${project.id}/analysis?${new URLSearchParams({ sourceId: source.id, levelId: level.id })}`,
+                `/projects/${project.id}/analysis?${recentQuery(source.id, level.id, options)}`,
               )
               .catch(() => null)) || task
           if (!alive || userStarted.current) return
           setAnalysisId(recent?.analysisId || '')
-          if (recent?.analysisId && recent.analysisId !== task?.analysisId)
-            await putTask(taskKey, { analysisId: recent.analysisId })
+          if (recent?.analysisId) {
+            // The panel holds the settings of the analysis it shows; the server does not repeat
+            // them. An analysis the client did not start was matched against these settings.
+            setAnalysisSettings(
+              recent.analysisId === task?.analysisId
+                ? recordedSettings(task?.input?.options, settings)
+                : settings,
+            )
+            if (recent.analysisId !== task?.analysisId)
+              await putTask(taskKey, { analysisId: recent.analysisId })
+          }
         })
         .catch((error) => {
           if (alive) setError(error.message)
@@ -149,82 +182,42 @@ export function SourcePanel({
   }
   const analyze = async (selectedAsset = assetId) => {
     if (!source || !level.calibration) throw new Error('Import a plan with automatic or manual scale first.')
-    let task = await getTask<{ input: unknown; key: string; analysisId?: string }>(taskKey)
-    scope.assertCurrent()
-    if (!task?.analysisId) {
-      const recent = await api.request<{ analysisId: string } | null>(
-        `/projects/${project.id}/analysis?${new URLSearchParams({ sourceId: source.id, levelId: level.id })}`,
-      )
-      scope.assertCurrent()
-      if (recent?.analysisId) task = { input: undefined, key: '', analysisId: recent.analysisId }
+    const { options, settings } = panel()
+    const resumed = await resumableAnalysis({
+      projectId: project.id,
+      sourceId: source.id,
+      levelId: level.id,
+      taskKey,
+      options,
+      settings,
+      revision: session.engine?.record.base.revision,
+      check: scope.assertCurrent,
+    })
+    if (resumed) {
+      reconstructionStarted(context, resumed.analysisId, {
+        status: resumed.status,
+        job_status: resumed.status === 'pending' ? 'running' : 'completed',
+      })
+      setAnalysisSettings(recordedSettings(resumed.recorded, settings))
+      setAnalysisId(resumed.analysisId)
+      return
     }
-    if (task?.analysisId) {
-      const result = await api.request<{
-        status: string
-        isCurrent?: boolean
-        prompt_version?: number
-        currentPromptVersion?: number
-        model_revision?: string
-        options?: { region?: Region; designMode?: string; styleReferenceAssetId?: string }
-        result?: { quality?: { status: string } }
-      }>(`/analysis/${task.analysisId}`)
-      scope.assertCurrent()
-      const current =
-        (result.isCurrent ??
-          (result.currentPromptVersion === undefined ||
-            result.prompt_version === result.currentPromptVersion)) &&
-        (result.model_revision === undefined ||
-          Number(result.model_revision) === session.engine?.record.base.revision) &&
-        result.options?.styleReferenceAssetId ===
-          (designMode === 'creative' ? building.designReference?.assetId : undefined) &&
-        (!result.options?.designMode || result.options.designMode === designMode) &&
-        (['x', 'y', 'width', 'height'] as const).every(
-          (key) => result.options?.region?.[key] === region?.[key],
-        )
-      if (
-        current &&
-        ['pending', 'ready'].includes(result.status) &&
-        result.result?.quality?.status !== 'blocked'
-      ) {
-        if (result.status === 'pending') await api.request(`/analysis/${task.analysisId}/resume`, 'POST')
-        scope.assertCurrent()
-        reconstructionStarted(context, task.analysisId, {
-          status: result.status,
-          job_status: result.status === 'pending' ? 'running' : 'completed',
-        })
-        setAnalysisId(task.analysisId)
-        return
-      }
-      task = undefined
+    const measured = useLocalEvidence.getState().evidence
+    const task: AnalysisTask = {
+      input: analysisRequest({
+        assetId: selectedAsset,
+        sourceId: source.id,
+        sourcePage: source.page,
+        levelId: level.id,
+        calibration: level.calibration,
+        alignment: level.alignment,
+        deterministicCandidates: engine === 'hybrid' && matchingEvidence ? measured?.candidates || [] : [],
+        options,
+      }),
+      key: crypto.randomUUID(),
     }
-    if (!task) {
-      const measured = useLocalEvidence.getState().evidence
-      task = {
-        input: {
-          sourceAssetId: selectedAsset,
-          sourceId: source.id,
-          levelId: level.id,
-          page: source.page,
-          calibration: level.calibration,
-          alignment: level.alignment,
-          deterministicCandidates: engine === 'hybrid' && matchingEvidence ? measured?.candidates || [] : [],
-          options: {
-            mode,
-            complex,
-            region,
-            purpose,
-            engine,
-            strategy,
-            designMode,
-            styleReferenceAssetId: designMode === 'creative' ? building.designReference?.assetId : undefined,
-            architectureCompletion: completion,
-            cloudConsent: true,
-          },
-        },
-        key: crypto.randomUUID(),
-      }
-      await putTask(taskKey, task)
-    }
+    await putTask(taskKey, task)
+    setAnalysisSettings(settings)
     let result: { analysisId: string }
     scope.assertCurrent()
     try {
@@ -464,13 +457,14 @@ export function SourcePanel({
               </button>
             </details>
           )}
-          {analysisId && (
+          {analysisId && analysisSettings && (
             <ProposalReview
               key={analysisId}
               analysisId={analysisId}
               session={session}
               source={source}
               levelId={level.id}
+              settings={analysisSettings}
               autoApply={autoApply}
             />
           )}

@@ -1,0 +1,8 @@
+export { endCap, freeCap } from './caps'
+export { wallPrismGeometry } from './geometry'
+export { baseGap, revealBand, revealDepth, wallPrismPieces } from './pieces'
+export { hasWallJoin, resolveWallJunctions } from './resolve'
+export { polygonArea, solidSpans, spanPolygon, validPolygon, wallSpans } from './spans'
+export { polygonIntersectionArea, validateWallGeometry } from './validation'
+export type { GeometryIssue } from './validation'
+export type { PrismPiece, WallCap, WallJoin, WallSpan } from './types'

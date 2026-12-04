@@ -1,13 +1,13 @@
 import { architecturalRequirements } from './architectural-requirements'
-import { typology } from './architecture'
+import { roomCategory } from './room-categories'
 import { windowConstructionSchema } from './opening-construction'
 import { z } from 'zod'
 import { sourceTextSchema, labelReadingsSchema } from './source-text'
-import { calibration, id, point } from './primitives'
+import { calibration, fraction, id, imagePoint, point } from './primitives'
+import { understandingSchema } from './understanding'
 import { designSchema } from './design'
 import { visionSchema } from './vision'
-const fraction = z.number().min(0).max(1)
-export const imagePoint = z.object({ x: fraction, y: fraction }).strict()
+export { imagePoint }
 export const regionSchema = z
   .object({
     x: fraction,
@@ -59,7 +59,7 @@ export const candidateSchema = z
       .optional(),
     wallId: id.optional(),
     label: z.string().max(200).optional(),
-    roomCategory: z.enum(['basketball-court', 'football-pitch', 'table-tennis-hall']).optional(),
+    roomCategory: roomCategory.optional(),
     targetId: id.optional(),
     confirmedFields: z.array(id).max(100).optional(),
     action: z.literal('remove').optional(),
@@ -97,26 +97,7 @@ export const intelligenceSchema = z
     candidates: z.array(candidateSchema).max(2000),
     warnings: z.array(z.string().max(1000)).max(100),
     vision: visionSchema.optional(),
-    understanding: z
-      .object({
-        buildingType: typology,
-        footprint: z.array(imagePoint).max(1024),
-        conventions: z.array(z.string().max(500)).max(20),
-        circulation: z.array(z.string().max(500)).max(20),
-        uncertainties: z.array(z.string().max(500)).max(20),
-        scale: z
-          .object({
-            a: imagePoint,
-            b: imagePoint,
-            knownMetres: z.number().positive().max(10000),
-            origin: z.enum(['annotated', 'inferred']),
-            evidence: z.string().min(1).max(1000),
-          })
-          .strict()
-          .optional(),
-      })
-      .strict()
-      .optional(),
+    understanding: understandingSchema.optional(),
     dispositions: z
       .array(
         z

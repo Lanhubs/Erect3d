@@ -118,9 +118,9 @@ async function upload(projectId: string, bytes: Uint8Array, mime = 'image/png') 
   })
   const result = await response.json()
   expect(response.status).toBe(201)
-  const [asset] = await h.db`SELECT object_key FROM assets WHERE id=${result.assetId}`
-  await store.write(asset.object_key, bytes)
-  return { ...result, key: asset.object_key }
+  const [asset] = await h.db`SELECT object_url FROM assets WHERE id=${result.assetId}`
+  await store.write(store.keyFromUrl(asset.object_url), bytes)
+  return { ...result, key: store.keyFromUrl(asset.object_url) }
 }
 test('private uploads verify actual bytes and size, isolate final objects, and deny foreign access', async () => {
   const project = await createProject(h.app, owner),
@@ -135,11 +135,11 @@ test('private uploads verify actual bytes and size, isolate final objects, and d
     'POST',
   )
   expect(finalized.status).toBe(200)
-  const [asset] = await h.db`SELECT object_key,metadata,state FROM assets WHERE id=${uploaded.assetId}`
-  expect(asset.object_key).not.toBe(uploaded.key)
+  const [asset] = await h.db`SELECT object_url,metadata,state FROM assets WHERE id=${uploaded.assetId}`
+  expect(store.keyFromUrl(asset.object_url)).not.toBe(uploaded.key)
   expect(asset.metadata.width).toBe(100)
   await store.write(uploaded.key, new Uint8Array([1, 2, 3]))
-  const stored = await store.read(asset.object_key, 100000)
+  const stored = await store.read(store.keyFromUrl(asset.object_url), 100000)
   expect(stored.length).toBeLessThanOrEqual(bytes.length)
   expect(await sharp(stored).raw().toBuffer()).toEqual(await sharp(bytes).raw().toBuffer())
   expect(

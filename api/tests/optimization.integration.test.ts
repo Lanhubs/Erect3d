@@ -87,9 +87,9 @@ test('optimized client ingestion writes only compact bytes, reports savings, and
   expect(data.metadata.width).toBe(800)
   expect((await (await upload()).json()).assetId).toBe(data.assetId)
   expect(store.objects.size).toBe(1)
-  const [asset] = await h.db`SELECT size,object_key FROM assets WHERE id=${data.assetId}`
+  const [asset] = await h.db`SELECT size,object_url FROM assets WHERE id=${data.assetId}`
   expect(Number(asset.size)).toBe(data.optimization.storedBytes)
-  expect(await store.read(asset.object_key, bytes.length)).toEqual(new Uint8Array(bytes))
+  expect(await store.read(store.keyFromUrl(asset.object_url), bytes.length)).toEqual(new Uint8Array(bytes))
   const denied = await h.app.request(path, {
     method: 'POST',
     headers: { Origin: origin, 'Content-Type': 'image/png', 'Idempotency-Key': crypto.randomUUID() },
@@ -160,8 +160,8 @@ test('image normalization reuses upright plans, compresses derived rasters and c
     expect(store.objects.size - before).toBe(orientation === 1 ? 1 : 2)
     if (orientation === 1) expect(result.raster).toBe(assetId)
     else {
-      const [asset] = await h.db`SELECT object_key FROM assets WHERE id=${result.raster}`
-      const raster = await store.read(asset.object_key, 10_000_000),
+      const [asset] = await h.db`SELECT object_url FROM assets WHERE id=${result.raster}`
+      const raster = await store.read(store.keyFromUrl(asset.object_url), 10_000_000),
         metadata = await sharp(raster).metadata()
       expect([metadata.width, metadata.height]).toEqual([600, 800])
       expect(await sharp(raster).raw().toBuffer()).toEqual(await sharp(bytes).rotate().raw().toBuffer())

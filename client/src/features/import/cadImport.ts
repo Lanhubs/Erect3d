@@ -1,7 +1,7 @@
 import { capabilities } from '../../cloud/api'
 import { downloadPrivateAsset } from '../../cloud/sources'
 import { cloudPersistence } from '../../state/persistenceMode'
-import type { Project, SourceUnits } from '../../domain/types'
+import type { Project } from '../../domain/types'
 import { uid } from '../../domain/types'
 import { cadMimeFor, type CadFormat } from './cadFormat'
 import type { ScannedSource } from './readSource'
@@ -36,10 +36,14 @@ const projectIdOf = (project: Project) => {
 // A conversion that already exists for this drawing reports its raster directly.
 const reused = (ticket: Exclude<CadTicket, { jobId: string }>): CadConverted => ({
   rasterAssetId: ticket.rasterAssetId,
+  manifestAssetId: ticket.manifestAssetId,
   width: ticket.width,
   height: ticket.height,
-  units: 'unknown' satisfies SourceUnits,
-  metresPerPixel: null,
+  units: ticket.units,
+  unitsOrigin: ticket.unitsOrigin,
+  metresPerPixel: ticket.metresPerPixel,
+  page: ticket.page,
+  pages: ticket.pages,
   warnings: [],
 })
 
@@ -49,6 +53,7 @@ export async function importCadDrawing(
   file: File,
   format: CadFormat,
   stage: (stage: CadStage) => void,
+  page = 1,
 ): Promise<CadImport> {
   const projectId = projectIdOf(project)
   await requireConverter(format)
@@ -57,7 +62,7 @@ export async function importCadDrawing(
   stage('uploading')
   const assetId = await uploadCadOriginal(projectId, file, format)
   stage('converting')
-  const ticket = await startCadConversion(projectId, sourceId, assetId)
+  const ticket = await startCadConversion(projectId, sourceId, assetId, page)
   const converted =
     ticket.jobId === null ? reused(ticket) : await waitForCadConversion(projectId, ticket.jobId)
   if (!(converted.width > 0 && converted.height > 0))
@@ -72,10 +77,12 @@ export async function importCadDrawing(
       originalBytes: file.size,
       width: converted.width,
       height: converted.height,
+      page: converted.page,
+      pages: converted.pages,
       ...(converted.metresPerPixel ? { metresPerPixel: converted.metresPerPixel } : {}),
       units: converted.units,
     },
     blob,
-    pages: 1,
+    pages: converted.pages,
   }
 }

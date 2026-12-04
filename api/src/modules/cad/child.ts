@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { dwgToDxf } from './dwg'
-import { dxfToRaster } from './render'
+import { dxfToPages } from './render'
+import { assertAsciiDxf } from './signature'
 import { CadFailure, type CadUnit } from './types'
 import type { CadFormat } from './signature'
 
@@ -10,24 +11,34 @@ export type ChildRequest = {
   format: CadFormat
   outDir: string
   converterPath?: string
+  /** The plan to read, when a sheet holds more than one. */
+  page?: number
   limits: { maxBytes: number; maxEntities: number; timeoutMs: number }
 }
 export type ChildMeta =
   | {
       ok: true
       units: CadUnit
+      unitsOrigin: 'header' | 'inferred' | 'annotated'
       metresPerPixel: number | null
       width: number
       height: number
       entityCount: number
       warnings: string[]
+      pages: number
+      page: number
+      vectorBytes: number
+      vectorWarnings: string[]
     }
   | { ok: false; code: string; message: string }
 
 const read = async (path: string) => new Uint8Array(await readFile(path))
 
 async function drawingText(request: ChildRequest, bytes: Uint8Array) {
-  if (request.format === 'dxf') return new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+  if (request.format === 'dxf') {
+    assertAsciiDxf(bytes)
+    return new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+  }
   return dwgToDxf(bytes, {
     executable: request.converterPath,
     maxBytes: request.limits.maxBytes,
@@ -42,16 +53,24 @@ async function run(requestPath: string) {
   const bytes = await read(request.inputPath)
   if (!bytes.length || bytes.length > request.limits.maxBytes)
     throw new CadFailure('DXF_TOO_LARGE', 'The drawing is empty or larger than the permitted size')
-  const result = await dxfToRaster(await drawingText(request, bytes), request.limits)
-  await writeFile(join(outDir, 'raster.png'), result.png)
+  const drawing = await dxfToPages(await drawingText(request, bytes), request.limits, request.page)
+  const page = drawing.pages[0]
+  await writeFile(join(outDir, 'raster.png'), page.png)
+  const manifest = page.manifest ? JSON.stringify(page.manifest) : ''
+  if (manifest) await writeFile(join(outDir, 'vector.json'), manifest)
   const meta: ChildMeta = {
     ok: true,
-    units: result.units,
-    metresPerPixel: result.metresPerPixel,
-    width: result.width,
-    height: result.height,
-    entityCount: result.entityCount,
-    warnings: result.warnings,
+    units: drawing.units,
+    unitsOrigin: drawing.unitsOrigin,
+    metresPerPixel: drawing.metresPerPixel,
+    width: page.width,
+    height: page.height,
+    entityCount: drawing.entityCount,
+    warnings: drawing.warnings,
+    pages: drawing.layoutCount,
+    page: page.index,
+    vectorBytes: manifest.length,
+    vectorWarnings: drawing.vectorWarnings,
   }
   await Bun.write(join(outDir, 'meta.json'), JSON.stringify(meta))
 }

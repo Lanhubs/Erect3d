@@ -146,8 +146,8 @@ export function buildingQuantities(building: Building) {
           roofSurfaceArea(
             section.footprint,
             section.roof,
-            section.topHeight || 3,
-            section.followFootprint,
+            section.topHeight || Math.max(2.7, ...level.walls.map((wall) => wall.height)),
+            true,
             section.voids,
           )
       : sum

@@ -35,7 +35,8 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
     )
     const storage = requireStore(store),
       assetId = newId('asset'),
-      key = `staging/${projectId}/${assetId}/${crypto.randomUUID()}`
+      key = `staging/${projectId}/${assetId}/${crypto.randomUUID()}`,
+      objectUrl = storage.objectUrl(key)
     if (input.parentId) {
       const [parent] =
         await db`SELECT 1 FROM assets WHERE id=${input.parentId} AND project_id=${projectId} AND state='ready'`
@@ -44,14 +45,14 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
     if (input.mime === 'application/pdf' && input.kind !== 'source')
       throw new ApiError(422, 'INVALID_CATEGORY', 'PDF is an original source document')
     await db.begin(async (tx) => {
-      await tx`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,parent_id)
-        VALUES (${assetId},${projectId},${actor.id},${key},${input.name},${input.mime},${input.size},${input.kind},${input.parentId ?? null})`
+      await tx`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,parent_id)
+        VALUES (${assetId},${projectId},${actor.id},${objectUrl},${input.name},${input.mime},${input.size},${input.kind},${input.parentId ?? null})`
       await enqueue(
         tx,
         actor,
         projectId,
         'asset.purge',
-        { key, pendingAssetId: assetId },
+        { objectUrl, pendingAssetId: assetId },
         context.get('requestId'),
         3600,
       )
@@ -60,6 +61,7 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
       {
         assetId,
         uploadUrl: storage.uploadUrl(key, input.mime),
+        objectUrl,
         expiresIn: 300,
         requiredHeaders: { 'Content-Type': input.mime },
       },
@@ -74,18 +76,26 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
     const storage = requireStore(store)
     const [asset] = await db`SELECT * FROM assets WHERE id=${assetId} AND project_id=${projectId}`
     requireValue(asset)
-    if (asset.state === 'ready') return context.json({ assetId, state: 'ready', sha256: asset.sha256 })
+    if (asset.state === 'ready')
+      return context.json({
+        assetId,
+        state: 'ready',
+        sha256: asset.sha256,
+        objectUrl: asset.object_url,
+      })
     if (asset.state !== 'pending') throw new ApiError(409, 'ASSET_STATE', 'Asset cannot be finalized')
-    const stat = await storage.stat(asset.object_key)
+    const key = storage.keyFromUrl(asset.object_url)
+    const stat = await storage.stat(key)
     if (stat.size !== Number(asset.size) || stat.size > config.MAX_UPLOAD_BYTES)
       throw new ApiError(422, 'SIZE_MISMATCH', 'Uploaded size differs from the authorized size')
-    const bytes = await storage.read(asset.object_key, Number(asset.size))
+    const bytes = await storage.read(key, Number(asset.size))
     if (bytes.length !== Number(asset.size)) throw new ApiError(422, 'SIZE_MISMATCH', 'Upload is incomplete')
     const metadata = await validateAsset(bytes, asset.mime, asset.kind)
     const { bytes: content, ...optimization } = await optimizeAsset(bytes, asset.mime, config),
       sha256 = bytesHash(bytes)
     // Keep compact validated bytes at a fresh private key; the signed upload cannot overwrite it.
-    const finalKey = `private/${projectId}/${assetId}/${crypto.randomUUID()}${optimization.method === 'lossless-zip' ? '.zip' : ''}`
+    const finalKey = `private/${projectId}/${assetId}/${crypto.randomUUID()}${optimization.method === 'lossless-zip' ? '.zip' : ''}`,
+      finalUrl = storage.objectUrl(finalKey)
     await storage.write(
       finalKey,
       content,
@@ -97,13 +107,13 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
         const [current] = await tx`SELECT state FROM assets WHERE id=${assetId} FOR UPDATE`
         if (current.state !== 'pending')
           throw new ApiError(409, 'ASSET_STATE', 'Asset was finalized concurrently')
-        await tx`UPDATE assets SET state='ready',object_key=${finalKey},sha256=${sha256},size=${content.length},metadata=${{ ...metadata, optimization }}::jsonb WHERE id=${assetId}`
+        await tx`UPDATE assets SET state='ready',object_url=${finalUrl},sha256=${sha256},size=${content.length},metadata=${{ ...metadata, optimization }}::jsonb WHERE id=${assetId}`
         await enqueue(
           tx,
           actor,
           projectId,
           'asset.purge',
-          { key: asset.object_key },
+          { objectUrl: asset.object_url },
           context.get('requestId'),
           600,
         )
@@ -114,13 +124,21 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
       await storage.delete(finalKey)
       throw error
     }
-    return context.json({ assetId, state: 'ready', sha256, metadata, optimization })
+    return context.json({
+      assetId,
+      state: 'ready',
+      sha256,
+      metadata,
+      optimization,
+      objectUrl: finalUrl,
+    })
   })
   routes.get('/:projectId/assets', async (context) => {
     const projectId = param(context, 'projectId')
     await authorize(db, context.get('actor'), projectId)
     const query = parse(pagination, context.req.query())
-    const rows = await db`SELECT id,name,mime,size,kind,state,sha256,metadata,parent_id FROM assets
+    const rows =
+      await db`SELECT id,name,mime,size,kind,state,sha256,metadata,parent_id,object_url AS "objectUrl" FROM assets
       WHERE project_id=${projectId} AND deleted_at IS NULL AND id>${query.cursor || ''} ORDER BY id LIMIT ${query.limit + 1}`
     return context.json({
       items: rows.slice(0, query.limit),
@@ -132,9 +150,12 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
       assetId = param(context, 'assetId')
     await authorize(db, context.get('actor'), projectId)
     const [asset] =
-      await db`SELECT object_key FROM assets WHERE id=${assetId} AND project_id=${projectId} AND state='ready'`
+      await db`SELECT object_url FROM assets WHERE id=${assetId} AND project_id=${projectId} AND state='ready'`
+    const storage = requireStore(store),
+      row = requireValue(asset)
     return context.json({
-      downloadUrl: requireStore(store).downloadUrl(requireValue(asset).object_key),
+      downloadUrl: storage.downloadUrl(storage.keyFromUrl(row.object_url)),
+      objectUrl: row.object_url,
       expiresIn: 120,
     })
   })
@@ -145,9 +166,16 @@ export function assetRoutes(db: Database, config: Config, store?: ObjectStore) {
     await db.begin(async (tx) => {
       await authorize(tx, actor, projectId, 'edit')
       const [asset] =
-        await tx`UPDATE assets SET state='deleted',deleted_at=now() WHERE id=${assetId} AND project_id=${projectId} AND state<>'deleted' RETURNING object_key`
+        await tx`UPDATE assets SET state='deleted',deleted_at=now() WHERE id=${assetId} AND project_id=${projectId} AND state<>'deleted' RETURNING object_url`
       requireValue(asset)
-      await enqueue(tx, actor, projectId, 'asset.purge', { key: asset.object_key }, context.get('requestId'))
+      await enqueue(
+        tx,
+        actor,
+        projectId,
+        'asset.purge',
+        { objectUrl: asset.object_url },
+        context.get('requestId'),
+      )
     })
     return context.body(null, 204)
   })

@@ -4,12 +4,14 @@ import { readConfig } from './config/env'
 import { createServices } from './config/services'
 import { maximumMessageBytes } from './realtime/protocol'
 import { startIncidentReporting, closeIncidentReporting } from './monitoring'
+import { reportSchemaStatus } from './middleware/readiness'
 import { log } from './logging'
 const config = readConfig()
 startIncidentReporting(config)
 const services = createServices(config),
   app = createApp(services)
 await services.readiness.check()
+await reportSchemaStatus(services.db)
 await services.hub.start()
 const server = Bun.serve({
   hostname: config.HOST,

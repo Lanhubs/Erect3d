@@ -130,13 +130,8 @@ test('analysis exposes review data but no provider settings, hashes or provenanc
   expect(result.model_revision).toBe('7')
   expect(result.isCurrent).toBe(true)
   expect(presentAnalysis(row, 36).isCurrent).toBe(false)
-  expect(result.options).toEqual({
-    engine: 'backend',
-    purpose: 'rebuild',
-    region,
-    designMode: 'creative',
-    styleReferenceAssetId: 'reference',
-  })
+  // The settings a request was made with are the client's own business and stay out of the answer.
+  expect(result).not.toHaveProperty('options')
   for (const key of [
     'model',
     'prompt_version',

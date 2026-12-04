@@ -70,7 +70,8 @@ export function optimizedUploadRoutes(db: Database, config: Config, store?: Obje
               await authorize(tx, actor, projectId, 'edit')
               const optimized = await optimizeAsset(bytes, input.mime, config),
                 assetId = newId('asset'),
-                key = `private/${projectId}/${assetId}/${crypto.randomUUID()}${optimized.method === 'lossless-zip' ? '.zip' : ''}`
+                key = `private/${projectId}/${assetId}/${crypto.randomUUID()}${optimized.method === 'lossless-zip' ? '.zip' : ''}`,
+                objectUrl = storage.objectUrl(key)
               const { bytes: content, ...optimization } = optimized
               await storage.write(
                 key,
@@ -78,11 +79,11 @@ export function optimizedUploadRoutes(db: Database, config: Config, store?: Obje
                 optimization.method === 'lossless-zip' ? 'application/zip' : input.mime,
               )
               writtenKey = key
-              await tx`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-            VALUES (${assetId},${projectId},${actor.id},${key},${input.name},${input.mime},${content.length},${input.kind},'ready',${hash},${{ ...metadata, optimization }}::jsonb)`
+              await tx`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+            VALUES (${assetId},${projectId},${actor.id},${objectUrl},${input.name},${input.mime},${content.length},${input.kind},'ready',${hash},${{ ...metadata, optimization }}::jsonb)`
               if (input.kind === 'source' && isRasterMime(input.mime))
                 await enqueue(tx, actor, projectId, 'asset.normalize', { assetId }, context.get('requestId'))
-              return { assetId, state: 'ready', metadata, optimization }
+              return { assetId, state: 'ready', metadata, optimization, objectUrl }
             },
           ),
           201,

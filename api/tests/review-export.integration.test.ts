@@ -71,8 +71,10 @@ test('JSON exports use a pinned canonical revision, private output and idempoten
     await h.db`UPDATE jobs SET status='running',attempts=1,lease_owner='export-test',lease_expires_at=now()+interval '60 seconds'
     WHERE id=${jobId} RETURNING *`
   const result = await exportProject(h.db, store, job as Job)
-  const [asset] = await h.db`SELECT object_key FROM assets WHERE id=${result.assetId}`
-  const exported = JSON.parse(new TextDecoder().decode(await store.read(asset.object_key, 1000000)))
+  const [asset] = await h.db`SELECT object_url FROM assets WHERE id=${result.assetId}`
+  const exported = JSON.parse(
+    new TextDecoder().decode(await store.read(store.keyFromUrl(asset.object_url), 1000000)),
+  )
   expect(exported.revision).toBe(0)
   expect(exported.document).toEqual(project)
   expect((await request(h.app, user, `${path}/assets/${result.assetId}/download`)).status).toBe(200)

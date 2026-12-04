@@ -9,25 +9,20 @@ import type { RoofBounds } from '../geometry/roof'
 import { siteBounds } from '../geometry/site'
 import { SitePropInstances } from './SitePropInstances'
 import { useGraphicsSettings } from './GraphicsRuntime'
-
 let groundMap: CanvasTexture | undefined
 function siteTexture() {
   if (groundMap) return groundMap
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
+  canvas.width = canvas.height = 256
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = '#b8c2ac'
   ctx.fillRect(0, 0, 256, 256)
   for (let i = 0; i < 2400; i++) {
-    const x = (i * 139) % 256,
-      y = (i * 71) % 256
     ctx.fillStyle = i % 3 ? 'rgba(76,96,63,.055)' : 'rgba(240,239,205,.07)'
-    ctx.fillRect(x, y, 2 + (i % 3), 1 + (i % 2))
+    ctx.fillRect((i * 139) % 256, (i * 71) % 256, 2 + (i % 3), 1 + (i % 2))
   }
   groundMap = new CanvasTexture(canvas)
-  groundMap.wrapS = RepeatWrapping
-  groundMap.wrapT = RepeatWrapping
+  groundMap.wrapS = groundMap.wrapT = RepeatWrapping
   groundMap.repeat.set(90, 90)
   groundMap.colorSpace = SRGBColorSpace
   groundMap.anisotropy = 4
@@ -183,14 +178,14 @@ export function SiteEnvironment({
     return value
   }, [native])
   const cx = (bounds.minX + bounds.maxX) / 2,
-    cz = (bounds.minZ + bounds.maxZ) / 2
-  const width = Math.max(2, bounds.maxX - bounds.minX),
+    cz = (bounds.minZ + bounds.maxZ) / 2,
+    width = Math.max(2, bounds.maxX - bounds.minX),
     depth = Math.max(2, bounds.maxZ - bounds.minZ)
-  const plot = siteBounds(siteFence)
-  const groundCenterX = plot ? (plot.minX + plot.maxX) / 2 : cx
-  const groundCenterZ = plot ? (plot.minZ + plot.maxZ) / 2 : cz
-  const groundWidth = plot ? Math.max(2, plot.maxX - plot.minX) : width + 0.85
-  const groundDepth = plot ? Math.max(2, plot.maxZ - plot.minZ) : depth + 0.85
+  const plot = siteBounds(siteFence),
+    groundCenterX = plot ? (plot.minX + plot.maxX) / 2 : cx,
+    groundCenterZ = plot ? (plot.minZ + plot.maxZ) / 2 : cz,
+    gw = plot ? Math.max(2, plot.maxX - plot.minX) : width + 0.85,
+    gd = plot ? Math.max(2, plot.maxZ - plot.minZ) : depth + 0.85
   const plotBoundary = plot
     ? siteFence?.boundary?.length
       ? siteFence.boundary
@@ -204,7 +199,7 @@ export function SiteEnvironment({
       ) : (
         baseShown && (
           <mesh position={[groundCenterX, -slabThickness - 0.055, groundCenterZ]} receiveShadow>
-            <boxGeometry args={[groundWidth, 0.12, groundDepth]} />
+            <boxGeometry args={[gw, 0.12, gd]} />
             <meshStandardMaterial color={plot ? '#90958c' : '#898d86'} roughness={0.96} />
           </mesh>
         )
@@ -220,7 +215,9 @@ export function SiteEnvironment({
         <planeGeometry args={[250, 250]} />
         <meshStandardMaterial map={siteTexture()} roughness={1} />
       </mesh>
-      <FenceMesh siteFence={siteFence} onSelect={onFenceSelect} />
+      <group position={[0, -slabThickness, 0]}>
+        <FenceMesh siteFence={siteFence} onSelect={onFenceSelect} />
+      </group>
     </>
   )
 }

@@ -2,7 +2,7 @@ import type { Database } from '../db/connection'
 import type { Config } from '../config/env'
 import type { Job } from '../jobs/queue'
 import type { ObjectStore } from '../storage/objects'
-import { requireStore } from '../storage/objects'
+import { requireStore, readStored } from '../storage/objects'
 import type { PlanIntelligenceProvider, IntelligenceResult } from '../modules/ai/provider'
 import { ProviderFailure, classifyFailure } from '../modules/ai/provider'
 import { analysisJob, intelligenceSchema, type Intelligence } from '../contracts/analysis'
@@ -57,7 +57,7 @@ export async function analyze(
     await db`SELECT * FROM assets WHERE id=${input.sourceAssetId} AND project_id=${job.project_id} AND state='ready'`
   requireValue(analysis)
   requireValue(asset)
-  const bytes = await requireStore(store).read(asset.object_key, config.MAX_UPLOAD_BYTES)
+  const bytes = await readStored(store, asset.object_url, config.MAX_UPLOAD_BYTES)
   if (bytesHash(bytes) !== analysis.source_hash) throw new ProviderFailure('SOURCE_HASH_MISMATCH', false)
   const prepared = await prepareAiImage(bytes)
   const crop = input.options.region ? await prepareAiImage(bytes, input.options.region) : undefined
@@ -83,7 +83,7 @@ export async function analyze(
   let auditBaseline: Intelligence | undefined
   let auditPrepared = false
   const current = backend && rebuilding ? await loadDocument(db, job.project_id) : undefined
-  provider = withPlanContext(provider, current?.document, input.levelId, measurements?.sourceText)
+  provider = withPlanContext(provider, current?.document, input.levelId, measurements)
   for (const pass of stages) {
     signal.throwIfAborted()
     const auditing = pass.startsWith('native-measurement-audit'),

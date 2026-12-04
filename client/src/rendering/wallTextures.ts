@@ -1,10 +1,11 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 import type { MaterialKey } from '../domain/types'
+import { pbrSurfaceMaps } from './pbrMaps'
 
 const cache = new Map<MaterialKey, CanvasTexture>()
 const scaledCache = new Map<string, CanvasTexture>()
 
-export function wallTexture(material: MaterialKey, width = 1, height = 1) {
+export function wallTextureRepeat(material: MaterialKey, width = 1, height = 1): [number, number] {
   const scaleX =
     material === 'brick'
       ? 0.78
@@ -14,8 +15,22 @@ export function wallTexture(material: MaterialKey, width = 1, height = 1) {
           ? 1.67
           : 1
   const scaleY = material === 'brick' ? 0.5 : material === 'tile' ? 1.67 : 1
-  const repeatX = Math.max(0.25, Math.round(width * scaleX * 4) / 4)
-  const repeatY = Math.max(0.25, Math.round(height * scaleY * 4) / 4)
+  return [
+    Math.max(0.25, Math.round(width * scaleX * 4) / 4),
+    Math.max(0.25, Math.round(height * scaleY * 4) / 4),
+  ]
+}
+
+export function wallMaterialMaps(material: MaterialKey, width = 1, height = 1) {
+  const [repeatX, repeatY] = wallTextureRepeat(material, width, height)
+  return {
+    map: wallTexture(material, width, height),
+    ...pbrSurfaceMaps(material, repeatX, repeatY),
+  }
+}
+
+export function wallTexture(material: MaterialKey, width = 1, height = 1) {
+  const [repeatX, repeatY] = wallTextureRepeat(material, width, height)
   const key = `${material}:${repeatX}:${repeatY}`
   const existing = scaledCache.get(key)
   if (existing) return existing

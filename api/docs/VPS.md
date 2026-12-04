@@ -166,6 +166,12 @@ frontend build together. SIGTERM stops new work and closes WebSockets. Unfinishe
 leases can be recovered after expiry. Failed jobs remain queryable; no unaudited automatic
 retry of permanently invalid AI output is provided.
 
+A deployment whose database is behind the code says so: the API and the worker log
+`schema.pending_migrations` with the file names at startup, `/ready` lists them under `schema`
+and answers `503` with `status: "degraded"` until they are applied, and a request that touches
+a new column fails with a `SCHEMA_MISMATCH` in `http.error`. Migrate before the new build takes
+its traffic.
+
 ## Operations
 
 Monitor API readiness, request latency/error counts, worker completions/failures, oldest

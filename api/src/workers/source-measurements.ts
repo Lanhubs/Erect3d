@@ -157,6 +157,7 @@ export function classifiedMeasurements(
       )
       .map((item) =>
         (item.kind === 'wall' || /^cv_detail_/.test(item.id)) &&
+        !item.id.startsWith('vx_') &&
         decisions.get(item.id) !== 'confirm' &&
         !classified.has(item.id)
           ? {

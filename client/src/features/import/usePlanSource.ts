@@ -8,6 +8,7 @@ import { hasLevelGeometry } from '../../domain/replaceSource'
 import { detectCadFile, type CadFormat } from './cadFormat'
 import { importCadDrawing } from './cadImport'
 import type { CadStage } from './cadTransfer'
+import { confirmAction } from '../../app/ConfirmationHost'
 
 const replacePrompt =
   'Replace this plan and clear its existing model, including furniture and structural details? Other floors are kept. Undo restores this floor.'
@@ -89,12 +90,24 @@ export function usePlanSource(project: Project, levelId: string, onReplaced: () 
       const before = context()
       if (!before) return false
       const building = before.current.buildings.find((item) => item.levels.includes(before.currentLevel))
-      if (sourceId && hasLevelGeometry(before.currentLevel, building) && !window.confirm(replacePrompt))
+      if (
+        sourceId &&
+        hasLevelGeometry(before.currentLevel, building) &&
+        !(await confirmAction({
+          title: 'Replace floor plan?',
+          message: replacePrompt,
+          label: 'Replace plan',
+          destructive: true,
+        }))
+      )
         return false
+      if (job !== importGeneration.current) return false
+      const current = context()
+      if (!current) return false
       const result: ScannedSource =
         pending.kind === 'raster'
           ? pending.scan
-          : await importCadDrawing(before.current, chosen, pending.format, setStage)
+          : await importCadDrawing(current.current, chosen, pending.format, setStage, page)
       if (job !== importGeneration.current) return false
       const after = context()
       if (!after) return false
@@ -124,13 +137,14 @@ export function usePlanSource(project: Project, levelId: string, onReplaced: () 
   }
   const selectPage = async (page: number): Promise<boolean> => {
     if (file) return importFile(file, page)
-    if (!sourceId || !isPdfMime(source?.mime || '')) return false
+    // A drawing sheet holds several layouts, so the original drawing is read again for another one.
+    if (!sourceId || (!isPdfMime(source?.mime || '') && !isCadMime(source?.mime || ''))) return false
     const original = await loadSource(`${sourceId}:original`)
     if (!original) {
-      setError('The original PDF is unavailable. Import it again to choose another page.')
+      setError('The original drawing is unavailable. Import it again to choose another page.')
       return false
     }
-    return importFile(new File([original], source.name, { type: 'application/pdf' }), page)
+    return importFile(new File([original], source.name, { type: source.mime }), page)
   }
   return {
     source: source as SourceDocument | undefined,

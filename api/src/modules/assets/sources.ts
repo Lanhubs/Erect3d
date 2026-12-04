@@ -44,7 +44,6 @@ export function sourceRoutes(db: Database) {
       if (isCadMime(source.mime)) {
         if (!input.rasterAssetId)
           throw new ApiError(422, 'CAD_RASTER_REQUIRED', 'Convert the drawing to a raster before linking it')
-        if (input.page) throw new ApiError(422, 'INVALID_PAGE', 'CAD drawings do not have pages')
       }
       const rasterId = input.rasterAssetId || input.originalAssetId
       const [raster] =

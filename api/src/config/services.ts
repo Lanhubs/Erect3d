@@ -13,6 +13,7 @@ import { OtlpSink } from '../middleware/otlp'
 import { configureLogging } from '../logging'
 import { RequestedAnalysis } from '../workers/requested-analysis'
 import { GeminiEditingProvider, type EditingProvider } from '../modules/assistant/provider'
+import { GeminiGuideProvider, type GuideProvider } from '../modules/build-guide/provider'
 export type Services = ReturnType<typeof createServices>
 export function createServices(
   config: Config,
@@ -21,6 +22,7 @@ export function createServices(
     store?: ObjectStore
     provider?: PlanIntelligenceProvider
     editingProvider?: EditingProvider
+    guideProvider?: GuideProvider
     telemetry?: TelemetrySink
   } = {},
 ) {
@@ -38,6 +40,13 @@ export function createServices(
   const editingProvider =
     overrides.editingProvider ||
     (config.GEMINI_API_KEY ? new GeminiEditingProvider(config.GEMINI_API_KEY) : undefined)
+  // The build guide's AI layer is opt-in per deployment (GUIDE_AI_ENABLED) so a
+  // borrowed key can never be spent by accident.
+  const guideProvider =
+    overrides.guideProvider ||
+    (config.GEMINI_API_KEY && config.GUIDE_AI_ENABLED === 'true'
+      ? new GeminiGuideProvider(config.GEMINI_API_KEY)
+      : undefined)
   const telemetry =
     overrides.telemetry ||
     (config.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT
@@ -49,7 +58,19 @@ export function createServices(
   const readiness = new Readiness(db, config, limits, store)
   const requestedAnalysis =
     config.NODE_ENV === 'development'
-      ? new RequestedAnalysis(db, config, store, provider, metrics, editingProvider)
+      ? new RequestedAnalysis(db, config, store, provider, metrics, editingProvider, guideProvider)
       : undefined
-  return { config, db, store, provider, editingProvider, metrics, limits, hub, readiness, requestedAnalysis }
+  return {
+    config,
+    db,
+    store,
+    provider,
+    editingProvider,
+    guideProvider,
+    metrics,
+    limits,
+    hub,
+    readiness,
+    requestedAnalysis,
+  }
 }

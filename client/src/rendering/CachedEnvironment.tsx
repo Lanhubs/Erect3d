@@ -18,13 +18,18 @@ export async function prepareEnvironment(gl: WebGLRenderer, scene: Scene, tier: 
   const generator = new Generator(gl as never),
     probe = new Scene(),
     geometry = new SphereGeometry(40, 24, 12)
-  const material = new MeshBasicMaterial({ color: '#dce9f1', side: BackSide }),
+  const material = new MeshBasicMaterial({ color: '#d7e6f2', side: BackSide }),
     sky = new Mesh(geometry, material)
   probe.add(sky)
-  probe.background = new Color('#c8d5e0')
-  // Broad bright surfaces supply sky/ground contrast without dynamic lights.
+  probe.background = new Color('#c8d8e5')
+  // Subtle zenith/sun lobe and ground bounce keep metallic roofs and glass realistic.
+  const sunDiscGeometry = new SphereGeometry(4, 16, 8),
+    sunDiscMaterial = new MeshBasicMaterial({ color: '#fff4dc' }),
+    sunDisc = new Mesh(sunDiscGeometry, sunDiscMaterial)
+  sunDisc.position.set(-18, 28, 14)
+  probe.add(sunDisc)
   const groundGeometry = new PlaneGeometry(100, 100),
-    groundMaterial = new MeshBasicMaterial({ color: '#72776d', side: DoubleSide }),
+    groundMaterial = new MeshBasicMaterial({ color: '#787e70', side: DoubleSide }),
     ground = new Mesh(groundGeometry, groundMaterial)
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -2
@@ -34,7 +39,7 @@ export async function prepareEnvironment(gl: WebGLRenderer, scene: Scene, tier: 
     const previous = scene.environment,
       previousIntensity = scene.environmentIntensity
     scene.environment = target.texture
-    scene.environmentIntensity = 0.65
+    scene.environmentIntensity = tier === 'performance' ? 0.45 : 0.58
     let disposed = false
     return () => {
       if (disposed) return
@@ -48,8 +53,10 @@ export async function prepareEnvironment(gl: WebGLRenderer, scene: Scene, tier: 
   } finally {
     generator.dispose()
     geometry.dispose()
+    sunDiscGeometry.dispose()
     groundGeometry.dispose()
     material.dispose()
+    sunDiscMaterial.dispose()
     groundMaterial.dispose()
   }
 }

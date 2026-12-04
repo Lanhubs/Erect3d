@@ -49,6 +49,9 @@ export const getBlob = (key: string, sourceId: string) =>
 export const putBlob = async (key: string, sourceId: string, blob: Blob) => {
   await cache('blobs', 'readwrite', (store) => store.put(blob, blobKey(key, sourceId)))
 }
+export const deleteBlob = async (key: string, sourceId: string) => {
+  await cache('blobs', 'readwrite', (store) => store.delete(blobKey(key, sourceId)))
+}
 export const getTask = <T>(key: string) =>
   cache<T | undefined>('tasks', 'readonly', (store) => store.get(key))
 export const putTask = async (key: string, task: unknown) => {

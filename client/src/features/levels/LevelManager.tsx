@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Level, Project } from '../../domain/types'
 import { blankLevel, connectAdjacentLevels, duplicateLevel, translateLevel } from '../../domain/levels'
+import { removeLevelFromBuilding, syncStairOpeningsForBuilding } from '../../domain/buildingCoordination'
+import { repairGeneratedFence } from '../../geometry/site'
 import { buildingLevelLabel } from '../../domain/storeys'
 import { useProject } from '../../state/project'
 import './levels.css'
@@ -175,6 +177,8 @@ export function LevelManager({
         )
       Object.assign(target, changes)
       next.buildings[0].levels.sort((a, b) => a.elevation - b.elevation)
+      syncStairOpeningsForBuilding(next.buildings[0])
+      repairGeneratedFence(next.buildings[0])
       return next
     })
   const add = () => {
@@ -208,20 +212,7 @@ export function LevelManager({
   const remove = (id: string) => {
     if (building.levels.length === 1) return
     editProject((copy) => {
-      const levels = copy.buildings[0].levels
-      const removed = new Set(
-        levels
-          .flatMap((level) => level.stairs || [])
-          .filter((stair) => stair.fromLevelId === id || stair.toLevelId === id)
-          .map((stair) => stair.openingId),
-      )
-      copy.buildings[0].levels = levels.filter((level) => level.id !== id)
-      for (const level of copy.buildings[0].levels) {
-        level.stairs = level.stairs?.filter((stair) => stair.fromLevelId !== id && stair.toLevelId !== id)
-        level.slabs?.forEach((slab) => {
-          slab.openings = slab.openings.filter((opening) => !removed.has(opening.id))
-        })
-      }
+      removeLevelFromBuilding(copy.buildings[0], id)
       return copy
     })
     if (activeId === id) setActiveLevel(building.levels.find((level) => level.id !== id)!.id)

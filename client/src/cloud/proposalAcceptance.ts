@@ -8,7 +8,7 @@ import type { ReconstructionContext } from './reconstructionContext'
 import { reconstructionUpdate } from './reconstructionState'
 import type { CloudSession } from './useCloudProject'
 import type { useSourceScope } from './useSourceScope'
-import { acceptanceInput, type Acceptance, type Analysis } from './proposalReviewModel'
+import { acceptanceInput, type Acceptance } from './proposalReviewModel'
 /**
  * Applies a reviewed proposal to the live model and records how far it got. The task is written before
  * the request and after each stage, so a reload or a rejected revision resumes instead of editing the
@@ -20,7 +20,6 @@ export async function applyProposal(input: {
   session: CloudSession
   analysisId: string
   taskKey: string
-  analysis?: Analysis
   acceptance?: Acceptance
   setAcceptance: Dispatch<SetStateAction<Acceptance | undefined>>
   candidates: Candidate[]
@@ -28,6 +27,7 @@ export async function applyProposal(input: {
   allowConfirmed: Set<string>
   selectedDesigns: Set<string>
   replaceLevel: boolean
+  backend: boolean
 }) {
   const {
     context,
@@ -35,7 +35,6 @@ export async function applyProposal(input: {
     session,
     analysisId,
     taskKey,
-    analysis,
     acceptance,
     setAcceptance,
     candidates,
@@ -43,6 +42,7 @@ export async function applyProposal(input: {
     allowConfirmed,
     selectedDesigns,
     replaceLevel,
+    backend,
   } = input
   scope.assertCurrent()
   reconstructionUpdate(
@@ -92,8 +92,7 @@ export async function applyProposal(input: {
   scope.assertCurrent()
   await engine.refresh(() => scope.current() && !useProject.getState().previewBase)
   scope.assertCurrent()
-  if (analysis?.options?.engine === 'backend' && engine.state === 'saved')
-    useProject.getState().setView('model')
+  if (backend && engine.state === 'saved') useProject.getState().setView('model')
   if (engine.state === 'saved' && pending.before && !pending.historyRecorded) {
     useProject.getState().rememberAccepted(pending.before)
     const recorded = { ...pending, historyRecorded: true }

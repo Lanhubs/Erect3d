@@ -220,12 +220,12 @@ function BuildingSceneRenderer({
         sportsKind={sportsKind}
         probe={probe}
       />
-      <ambientLight intensity={walk ? 0.48 : 0.28} />
-      <hemisphereLight intensity={walk ? 0.85 : 0.62} color="#f8f2df" groundColor="#687367" />
+      <ambientLight intensity={walk ? 0.28 : 0.15} />
+      <hemisphereLight intensity={walk ? 0.68 : 0.52} color="#edf3fa" groundColor="#787d71" />
       <directionalLight
         ref={sun}
         position={lighting.position}
-        intensity={2.25}
+        intensity={2.05}
         castShadow={shadows}
         shadow-mapSize={[
           qualityProfiles[effectiveQuality].shadowSize,

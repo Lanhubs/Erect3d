@@ -109,6 +109,39 @@ export const building = z
       .optional(),
   })
   .strict()
+/**
+ * The optional answers behind the build guide (location, site, quality tier and
+ * the user's own price overrides). Money never comes from the client: these are
+ * assumptions the server-side engine multiplies out.
+ */
+export const buildPlanSchema = z
+  .object({
+    version: z.literal(1),
+    country: z.enum(['NG', 'GH', 'KE', 'CI', 'custom']),
+    region: z.string().max(60).optional(),
+    city: z.string().max(60).optional(),
+    ground: z.enum(['flat', 'slope', 'rocky', 'unknown']),
+    access: z.enum(['good', 'poor']),
+    mains: z.enum(['connected', 'none', 'unknown']),
+    tier: z.enum(['basic', 'standard', 'premium']),
+    delivery: z.enum(['owner', 'contractor', 'mixed']),
+    season: z.enum(['dry', 'wet', 'unknown']),
+    contingencyPercent: z.number().min(0).max(50),
+    allowances: z
+      .object({
+        professionalFeesPercent: z.number().min(0).max(30).optional(),
+        permits: z.number().min(0).optional(),
+        other: z.number().min(0).optional(),
+      })
+      .strict()
+      .optional(),
+    overrides: z
+      .record(z.string().max(40), z.object({ low: z.number().min(0), high: z.number().min(0) }).strict())
+      .optional(),
+    updated: z.number().finite().nonnegative(),
+  })
+  .strict()
+
 export const projectSchema: z.ZodType<Project> = z
   .object({
     id,
@@ -135,6 +168,7 @@ export const projectSchema: z.ZodType<Project> = z
           .strict(),
       )
       .optional(),
+    buildPlan: buildPlanSchema.optional(),
   })
   .strict()
 export const documentSchemaVersion = 1

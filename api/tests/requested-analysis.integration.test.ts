@@ -125,8 +125,8 @@ async function input() {
   await createProject(h.app, user, project)
   const key = `private/${project.id}/${assetId}`
   await store.write(key, bytes)
-  await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-    VALUES (${assetId},${project.id},${user.id},${key},'Test drawing','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 100, height: 100, orientation: 1 }}::jsonb)`
+  await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+    VALUES (${assetId},${project.id},${user.id},${store.objectUrl(key)},'Test drawing','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 100, height: 100, orientation: 1 }}::jsonb)`
   return {
     project,
     input: {

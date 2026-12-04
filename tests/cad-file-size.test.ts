@@ -12,7 +12,7 @@ const lines = (file: string) =>
 
 /** The CAD feature is new work, so every module it owns carries its own single responsibility. */
 const cadScope = [
-  'api/src/modules/cad/*.ts',
+  'api/src/modules/cad/**/*.ts',
   'api/src/workers/cad-export.ts',
   'api/src/workers/dwg-export.ts',
   'api/src/modules/assistant/plan-reference.ts',

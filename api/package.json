@@ -23,6 +23,7 @@
     "verify": "bun run check:lines && bun run typecheck && bun run test"
   },
   "dependencies": {
+    "@bachs/sdk": "2.0.0",
     "@google/genai": "2.28.0",
     "@hono/bun": "^1.0.0",
     "@sentry/bun": "11.10.0",

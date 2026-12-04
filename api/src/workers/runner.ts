@@ -17,6 +17,8 @@ import type { Metrics } from '../middleware/observability'
 import { report } from '../middleware/telemetry'
 import type { EditingProvider } from '../modules/assistant/provider'
 import { runAssistant } from '../modules/assistant/run'
+import type { GuideProvider } from '../modules/build-guide/provider'
+import { buildGuideNarrative } from './build-guide'
 export class Worker {
   private stopping = false
   private controller?: AbortController
@@ -29,6 +31,7 @@ export class Worker {
     private provider?: PlanIntelligenceProvider,
     private metrics?: Metrics,
     private editingProvider?: EditingProvider,
+    private guideProvider?: GuideProvider,
   ) {}
   async runOnce(requestedId?: string) {
     if (this.stopping) return false
@@ -63,6 +66,18 @@ export class Worker {
             this.store,
             job,
             controller.signal,
+          )
+          break
+        case 'build.guide':
+          result = await buildGuideNarrative(
+            this.db,
+            this.config,
+            this.guideProvider,
+            job.project_id,
+            job.payload as { model?: string; notes?: string },
+            job.request_id,
+            controller.signal,
+            { actorId: job.actor_id, jobId: job.id },
           )
           break
         case 'plan.analyze':

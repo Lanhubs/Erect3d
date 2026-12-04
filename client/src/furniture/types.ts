@@ -36,8 +36,24 @@ export type FurnitureObject = {
   depth: number
   height: number
   assetId: string
+  modelUrl?: string
   materialOverrides?: { color?: string; finish?: 'fabric' | 'timber' | 'metal' | 'ceramic' }
   sourceDetectionId?: string
+}
+export type FurnitureCategory =
+  'bedroom' | 'living' | 'dining' | 'kitchen' | 'bathroom' | 'office' | 'storage' | 'general'
+export type FurnitureAssetMeta = {
+  type: FurnitureType
+  variant: string
+  label: string
+  category: FurnitureCategory
+  dimensions: [number, number, number]
+  allowedRooms: RegExp
+  wallAlignment: 'back' | 'freestanding'
+  frontClearance: number
+  defaultFinish: 'fabric' | 'timber' | 'metal' | 'ceramic'
+  defaultColor: string
+  modelUrl?: string
 }
 export type FurnitureCandidate = FurnitureObject & {
   confidence: number

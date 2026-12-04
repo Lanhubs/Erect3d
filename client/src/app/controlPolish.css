@@ -176,14 +176,14 @@ body .studio-workspace.studio-workspace .studio-collaborate {
   border-radius: 5px;
 }
 
-body .studio-workspace.studio-workspace .studio-present {
+body .studio-workspace.studio-workspace :is(.studio-present, .studio-guide) {
   display: flex;
   align-items: center;
   gap: 5px;
   padding-inline: 9px;
 }
 
-body .studio-workspace.studio-workspace .studio-present svg {
+body .studio-workspace.studio-workspace :is(.studio-present, .studio-guide) svg {
   width: 13px;
   height: 13px;
 }
@@ -443,6 +443,11 @@ body .cloud-signin form > button:not(.primary) {
   }
 
   body .studio-workspace.studio-workspace .studio-present {
+    display: none;
+  }
+
+  /* The guide stays reachable on a phone; only its label gives way. */
+  body .studio-workspace.studio-workspace .studio-guide > span {
     display: none;
   }
 

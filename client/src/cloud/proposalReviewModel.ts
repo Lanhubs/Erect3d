@@ -5,7 +5,6 @@ export type Analysis = {
   status: string
   job_status: string
   created_at?: string
-  options?: { engine?: string; purpose?: string }
   failure_code?: string
   progress?: { completed: string[]; stages: string[]; current: string }
   result?: {

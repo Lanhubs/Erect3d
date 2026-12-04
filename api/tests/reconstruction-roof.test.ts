@@ -116,9 +116,11 @@ test('disconnected detected rooms receive one envelope roof and retain the user 
   expect(sections[0].roof.material).toBe('corrugated')
   expect(project.buildings[0].roofSections).toBeUndefined()
   const level = result.buildings[0].levels[0]
-  expect(level.slabs).toHaveLength(1)
+  // The structural slab, then a thin finish over each detected room.
+  expect(level.slabs).toHaveLength(3)
   expect(level.slabs![0].polygon).toEqual(sections[0].footprint)
   expect(level.slabs![0].polygon.some((p) => p.x === 9 && p.z === 1)).toBe(true)
+  expect(level.slabs!.slice(1).every((slab) => slab.thickness === 0.005)).toBe(true)
 })
 test('an office without a roof selection gets a coherent provisional hidden roof, and manual roof sections remain intact', () => {
   const result = buildReconstruction(

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { intelligenceSchema } from '../../contracts/analysis'
 import { furnitureTypes } from '../../../../client/src/furniture/types'
 import { architecturalWireSchema } from './architectural-wire'
+import { generationOnlyKeys } from './compact-schema'
 import { labelReadingGeneration } from './label-wire'
 // Keep the generation grammar small; the full strict contract validates every response.
 export function responseSchema(
@@ -44,8 +45,7 @@ export function responseSchema(
     if (!value || typeof value !== 'object') return value
     const result: Record<string, unknown> = {}
     for (const [key, item] of Object.entries(value)) {
-      if (['$schema', 'minLength', 'maxLength', 'minItems', 'maxItems', 'pattern', 'default'].includes(key))
-        continue
+      if (generationOnlyKeys.has(key)) continue
       if (key === 'const') {
         result.enum = [item]
         continue

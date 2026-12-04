@@ -9,6 +9,9 @@ import {
 } from '../domain/types'
 import { atWall, wallTangentAngle } from './math'
 import { containsPoint } from './polygons'
+import { roofLayout } from './roof'
+import { roofHeightAt } from './roofClosure'
+import { ROOF_THICKNESS } from './roofSeat'
 
 export function verandaGeometry(level: Level, door: Door) {
   const wall = level.walls.find((item) => item.id === door.wallId),
@@ -85,15 +88,15 @@ export function verandaCover(level: Level, door: Door, roof = level.roof || defa
     ridgeDirection: 'x',
     elevationOffset: 0,
   }
-  return {
-    geometry,
-    roof: coverRoof,
-    bounds: {
-      minX: -geometry.width / 2,
-      maxX: geometry.width / 2,
-      minZ: veranda.side === 'left' ? 0 : -geometry.depth,
-      maxZ: veranda.side === 'left' ? geometry.depth : 0,
-      top: coverHeight,
-    },
+  const bounds = {
+    minX: -geometry.width / 2,
+    maxX: geometry.width / 2,
+    minZ: veranda.side === 'left' ? 0 : -geometry.depth,
+    maxZ: veranda.side === 'left' ? geometry.depth : 0,
+    top: coverHeight,
   }
+  // The wall edge, not the outer eave, is this small roof's supporting datum.
+  const wallSurface = roofHeightAt(roofLayout(bounds, coverRoof).faces, { x: 0, z: 0 })
+  coverRoof.elevationOffset = coverHeight + ROOF_THICKNESS - (wallSurface ?? coverHeight + ROOF_THICKNESS)
+  return { geometry, roof: coverRoof, bounds }
 }

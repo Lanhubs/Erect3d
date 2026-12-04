@@ -9,7 +9,7 @@ export function applyChanges(input: Project, changes: Change[], modifiedAt: numb
       throw new ApiError(422, 'INVALID_PATH', 'Immutable or unsafe property')
     if (
       change.path.length === 1 &&
-      !['name', 'units', 'calibration', 'interpretation'].includes(change.path[0])
+      !['name', 'units', 'calibration', 'interpretation', 'buildPlan'].includes(change.path[0])
     ) {
       throw new ApiError(422, 'INVALID_PATH', 'Use entity changes instead of replacing the document')
     }

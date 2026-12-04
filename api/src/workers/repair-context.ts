@@ -17,8 +17,15 @@ const coverageCodes = [
   'EXTERIOR_ROOM_OPENINGS_UNCHECKED',
   'ROOM_FIXTURES_UNCHECKED',
 ]
+/**
+ * A conflict with the geometry the drawing stated is corrected with a sparse repair. It is kept out
+ * of the coverage codes, because auditing the whole plan would invite invented openings over a
+ * drawing that already states them.
+ */
+const targetedCodes = ['VECTOR_READING_CONFLICT']
 export const needsSourceRepair = (quality: ModelQuality) =>
-  quality.status === 'blocked' || quality.issues.some((issue) => coverageCodes.includes(issue.code))
+  quality.status === 'blocked' ||
+  quality.issues.some((issue) => coverageCodes.includes(issue.code) || targetedCodes.includes(issue.code))
 // Repairs are sparse edits. Limit context to failed entities, their hosts and
 // nearby source geometry instead of asking the provider to redraw the building.
 export function repairContext(
@@ -31,7 +38,9 @@ export function repairContext(
   // exact invalid opening unchanged.
   const blocked = quality.issues.some((issue) => issue.severity === 'error')
   const relevant = quality.issues.filter(
-    (issue) => issue.severity === 'error' || (!blocked && coverageCodes.includes(issue.code)),
+    (issue) =>
+      issue.severity === 'error' ||
+      (!blocked && (coverageCodes.includes(issue.code) || targetedCodes.includes(issue.code))),
   )
   const coverage = !blocked && relevant.some((issue) => coverageCodes.includes(issue.code))
   const failed = new Set(relevant.map((issue) => issue.candidateId).filter(Boolean))
@@ -77,6 +86,11 @@ export function repairContext(
         ),
     validationIssues: [
       ...relevant.map((issue) => `${issue.code}: ${issue.message}`),
+      ...(relevant.some((issue) => issue.code === 'VECTOR_READING_CONFLICT')
+        ? [
+            'The vector drawing states the exact geometry, so it wins where the reading contradicts it. Keep the stated wall band, host the opening on the stated wall, and drop the second trace of the same band. Correct only the named IDs; never invent geometry the drawing does not state.',
+          ]
+        : []),
       ...(coverage
         ? [
             'Audit the complete circulation: every enclosed bedroom, bathroom, closet, garage and service room needs its depicted entrance. Use the source swing/leaf and frame marks to distinguish doors, windows and open-plan boundaries. Correct the named rooms and dimension reference; keep existing candidate IDs for corrections. Inspect all facades, not just one. Do not add speculative doors or change walls solely to pass a check.',

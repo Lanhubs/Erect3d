@@ -1,5 +1,7 @@
 import type { Roof } from '../domain/types'
 import { crossRoofLayout } from './crossRoof'
+import { roofEaveHeight } from './roofSeat'
+import { pitchedRoofLayout } from './pitchedRoof'
 
 export type Vertex = [number, number, number]
 export type RoofFace = Vertex[]
@@ -8,7 +10,11 @@ export type RoofLayout = {
   faces: RoofFace[]
   gables: RoofFace[]
   eaves: [Vertex, Vertex][]
+  /** Raked gable-edge trim; distinct from the horizontal eave fascia. */
+  barge?: [Vertex, Vertex][]
   ridge: [Vertex, Vertex][]
+  hips?: [Vertex, Vertex][]
+  valleys?: [Vertex, Vertex][]
 }
 
 export function roofLayout(bounds: RoofBounds, roof: Roof): RoofLayout {
@@ -20,7 +26,7 @@ export function roofLayout(bounds: RoofBounds, roof: Roof): RoofLayout {
   const mx = (x0 + x1) / 2,
     mz = (z0 + z1) / 2
   const pitch = Math.tan((roof.pitch * Math.PI) / 180)
-  const eave = top + (roof.elevationOffset || 0) + 0.12
+  const eave = roofEaveHeight(bounds, roof)
   const p = (x: number, y: number, z: number): Vertex => [x, y, z]
   if (roof.shape === 'cross-gable' || roof.shape === 'cross-hip') {
     return crossRoofLayout(bounds, roof)
@@ -163,7 +169,16 @@ export function roofLayout(bounds: RoofBounds, roof: Roof): RoofLayout {
     const b = alongX ? p(x1, eave, mz) : p(mx, eave, z1)
     const left = alongX ? [p(x0, high, z0), p(x1, high, z0), b, a] : [p(x0, high, z0), a, b, p(x0, high, z1)]
     const right = alongX ? [a, b, p(x1, high, z1), p(x0, high, z1)] : [a, p(x1, high, z0), p(x1, high, z1), b]
-    return { faces: [left, right], gables: [], eaves: [], ridge: [[a, b]] }
+    const eaves: [Vertex, Vertex][] = alongX
+      ? [
+          [p(x0, high, z0), p(x1, high, z0)],
+          [p(x1, high, z1), p(x0, high, z1)],
+        ]
+      : [
+          [p(x0, high, z0), p(x0, high, z1)],
+          [p(x1, high, z1), p(x1, high, z0)],
+        ]
+    return { faces: [left, right], gables: [], eaves, ridge: [[a, b]] }
   }
   if (roof.shape === 'mansard') {
     const inset = Math.min(x1 - x0, z1 - z0) * 0.18
@@ -190,85 +205,5 @@ export function roofLayout(bounds: RoofBounds, roof: Roof): RoofLayout {
       ridge: [],
     }
   }
-  if (roof.shape === 'gable') {
-    const rise = (alongX ? (z1 - z0) / 2 : (x1 - x0) / 2) * pitch
-    const y = eave + rise
-    if (alongX) {
-      const a = p(x0, y, mz),
-        b = p(x1, y, mz)
-      return {
-        faces: [
-          [p(x0, eave, z0), p(x1, eave, z0), b, a],
-          [a, b, p(x1, eave, z1), p(x0, eave, z1)],
-        ],
-        gables: [
-          [p(x0, eave, z0), a, p(x0, eave, z1)],
-          [p(x1, eave, z0), b, p(x1, eave, z1)],
-        ],
-        eaves: [
-          [p(x0, eave, z0), p(x1, eave, z0)],
-          [p(x0, eave, z1), p(x1, eave, z1)],
-        ],
-        ridge: [[a, b]],
-      }
-    }
-    const a = p(mx, y, z0),
-      b = p(mx, y, z1)
-    return {
-      faces: [
-        [p(x0, eave, z0), a, b, p(x0, eave, z1)],
-        [a, p(x1, eave, z0), p(x1, eave, z1), b],
-      ],
-      gables: [
-        [p(x0, eave, z0), a, p(x1, eave, z0)],
-        [p(x0, eave, z1), b, p(x1, eave, z1)],
-      ],
-      eaves: [
-        [p(x0, eave, z0), p(x0, eave, z1)],
-        [p(x1, eave, z0), p(x1, eave, z1)],
-      ],
-      ridge: [[a, b]],
-    }
-  }
-  const half = alongX ? (z1 - z0) / 2 : (x1 - x0) / 2
-  const rise = half * pitch,
-    y = eave + rise
-  if (alongX) {
-    const a = p(x0 + half, y, mz),
-      b = p(x1 - half, y, mz)
-    return {
-      faces: [
-        [p(x0, eave, z0), p(x1, eave, z0), b, a],
-        [a, b, p(x1, eave, z1), p(x0, eave, z1)],
-        [p(x0, eave, z0), a, p(x0, eave, z1)],
-        [p(x1, eave, z0), p(x1, eave, z1), b],
-      ],
-      gables: [],
-      eaves: [
-        [p(x0, eave, z0), p(x1, eave, z0)],
-        [p(x1, eave, z0), p(x1, eave, z1)],
-        [p(x1, eave, z1), p(x0, eave, z1)],
-        [p(x0, eave, z1), p(x0, eave, z0)],
-      ],
-      ridge: [[a, b]],
-    }
-  }
-  const a = p(mx, y, z0 + half),
-    b = p(mx, y, z1 - half)
-  return {
-    faces: [
-      [p(x0, eave, z0), a, b, p(x0, eave, z1)],
-      [a, p(x1, eave, z0), p(x1, eave, z1), b],
-      [p(x0, eave, z0), p(x1, eave, z0), a],
-      [p(x0, eave, z1), b, p(x1, eave, z1)],
-    ],
-    gables: [],
-    eaves: [
-      [p(x0, eave, z0), p(x1, eave, z0)],
-      [p(x1, eave, z0), p(x1, eave, z1)],
-      [p(x1, eave, z1), p(x0, eave, z1)],
-      [p(x0, eave, z1), p(x0, eave, z0)],
-    ],
-    ridge: [[a, b]],
-  }
+  return pitchedRoofLayout(bounds, roof)
 }

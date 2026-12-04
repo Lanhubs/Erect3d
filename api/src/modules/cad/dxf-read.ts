@@ -1,5 +1,6 @@
 import DxfParser from 'dxf-parser'
 import type { IBlock, IDxf, IEntity, ILayer } from 'dxf-parser'
+import { closePolylines } from './dxf-repair'
 import { CadFailure } from './types'
 
 export type DxfModel = {
@@ -31,7 +32,7 @@ export function parseDxf(text: string, maxEntities: number): DxfModel {
   const parser: Parser = new (DxfParser as unknown as new () => Parser)()
   let parsed: IDxf
   try {
-    parsed = parser.parseSync(text)
+    parsed = parser.parseSync(closePolylines(text))
   } catch (error) {
     throw new CadFailure('DXF_PARSE_FAILED', `DXF parse failed: ${(error as Error)?.message || 'unknown'}`)
   }

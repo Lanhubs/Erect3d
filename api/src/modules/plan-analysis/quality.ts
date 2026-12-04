@@ -6,6 +6,7 @@ import { openingCoverage } from './opening-coverage'
 import { fixtureCoverage } from './fixture-coverage'
 import { labelCoverage } from './label-coverage'
 import { spaceCoverage } from './space-coverage'
+import { vectorConflictIssues } from './vector-reading'
 export type ModelQuality = {
   status: 'ready' | 'needs-review' | 'blocked'
   issues: {
@@ -26,6 +27,7 @@ export function modelQuality(
 ): ModelQuality {
   const issues: ModelQuality['issues'] = []
   issues.push(...labelCoverage(proposal, dimensions))
+  issues.push(...vectorConflictIssues(proposal))
   const add = (code: string, message: string, candidateId?: string) =>
     issues.push({ code, severity: 'warning', message, candidateId })
   const unknown = proposal.candidates.filter((item) => item.kind === 'unknown').length

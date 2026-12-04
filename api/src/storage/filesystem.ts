@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { ObjectStore } from './objects'
 import { ApiError } from '../security/errors'
 import { unpackSource } from './archive'
+import { assertObjectKey, keyFromLocalUrl, localObjectUrl } from './object-url'
 type Ticket = { key: string; method: 'GET' | 'PUT'; expires: number; mime?: string }
 export class PrivateFilesystem implements ObjectStore {
   readonly root: string
@@ -58,6 +59,12 @@ export class PrivateFilesystem implements ObjectStore {
   }
   uploadUrl(key: string, mime: string) {
     return this.url({ key, mime, method: 'PUT', expires: Date.now() + 300000 })
+  }
+  objectUrl(key: string) {
+    return localObjectUrl(key)
+  }
+  keyFromUrl(url: string) {
+    return assertObjectKey(keyFromLocalUrl(url))
   }
   downloadUrl(key: string) {
     return this.url({ key, method: 'GET', expires: Date.now() + 120000 })

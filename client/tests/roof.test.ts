@@ -120,7 +120,8 @@ test('manual roof infill meets the wall line inside an expanded roof footprint',
   expect(panels.length).toBeGreaterThan(0)
   expect(bottom.every(([, y]) => y === top)).toBe(true)
   expect(bottom.some(([x]) => Math.abs(x) < 1e-8)).toBe(true)
-  expect(bottom.some(([x]) => Math.abs(x + 0.4) < 1e-8)).toBe(true)
+  // At the supporting boundary the soffit seats on the wall: no filler panel.
+  expect(bottom.some(([x]) => Math.abs(x + 0.4) < 1e-8)).toBe(false)
   expect(softwareBottom.some(([x]) => Math.abs(x) < 1e-8)).toBe(true)
 })
 

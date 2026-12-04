@@ -32,6 +32,7 @@ export type CadFailureCode =
   | 'DXF_EMPTY'
   | 'DXF_TOO_COMPLEX'
   | 'DXF_TOO_LARGE'
+  | 'BINARY_DXF_UNSUPPORTED'
   | 'RASTER_FAILED'
 export class CadFailure extends Error {
   constructor(

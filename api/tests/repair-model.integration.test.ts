@@ -45,8 +45,8 @@ test('a separately configured bounded repair records its actual model and invali
   await createProject(h.app, user, project)
   const key = `private/${project.id}/${assetId}`
   await store.write(key, bytes)
-  await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-    VALUES (${assetId},${project.id},${user.id},${key},'Synthetic plan','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 300, height: 300, orientation: 1 }}::jsonb)`
+  await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+    VALUES (${assetId},${project.id},${user.id},${store.objectUrl(key)},'Synthetic plan','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 300, height: 300, orientation: 1 }}::jsonb)`
   const input = {
     sourceAssetId: assetId,
     sourceId,

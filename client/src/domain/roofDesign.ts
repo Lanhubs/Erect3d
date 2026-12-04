@@ -2,7 +2,10 @@ import { defaultRoof, uid, type Building, type Level, type Roof } from './types'
 import { roofRegions } from '../geometry/roofRegions'
 
 export const generatedRoof = (section: NonNullable<Building['roofSections']>[number]) =>
-  section.automatic === true || (section.followFootprint === true && /^Plan roof \d+$/.test(section.name))
+  section.automatic === true || (section.followFootprint === true && generatedRoofName.test(section.name))
+
+/** The names the importer and the reconstruction give a roof that follows the footprint. */
+const generatedRoofName = /^(Plan roof \d+|Building roof( \d+)?)$/
 
 export function rebuildImportedRoof(building: Building, level: Level) {
   if (
@@ -13,7 +16,9 @@ export function rebuildImportedRoof(building: Building, level: Level) {
   const retained = (building.roofSections || []).filter(
     (section) => section.levelId !== level.id || !generatedRoof(section),
   )
-  const regions = roofRegions(level.rooms.map((room) => room.polygon))
+  // A reconstruction covers the whole envelope; the rooms alone would pull its eaves inside.
+  const envelope = level.slabs?.find((slab) => slab.autoFromWalls === false)?.polygon
+  const regions = roofRegions(envelope?.length ? [envelope] : level.rooms.map((room) => room.polygon))
   const roof = building.roof || level.roof || defaultRoof
   building.roofSections = [
     ...retained,
@@ -48,7 +53,7 @@ export function repairImportedRoofs(building: Building) {
     if (
       building.roofSections?.some(
         (section) =>
-          section.levelId === level.id && section.followFootprint && /^Plan roof \d+$/.test(section.name),
+          section.levelId === level.id && section.followFootprint && generatedRoofName.test(section.name),
       )
     )
       rebuildImportedRoof(building, level)

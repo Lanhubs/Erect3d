@@ -25,7 +25,7 @@ export function SourceStrip({
     ? `${source.name}${drawing ? ` · ${drawing} drawing` : ''}${source.page ? ` · page ${source.page}` : ''} · ${source.width.toLocaleString()} × ${source.height.toLocaleString()} px`
     : 'No source plan on this level'
   return (
-    <div className="source-strip ">
+    <div className="source-strip">
       <span title={sourceLabel}>
         <FiDownload /> {sourceLabel}
         {cad && source.units && <span> · {unitsLabel(source.units)}</span>}

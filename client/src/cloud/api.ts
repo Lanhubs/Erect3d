@@ -26,6 +26,7 @@ export async function capabilities() {
     privateAssets: boolean
     cloudAnalysis: boolean
     assistant?: boolean
+    buildGuideAi?: boolean
     realtime: boolean
     cadImport?: boolean
     dwgImport?: boolean

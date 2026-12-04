@@ -4,9 +4,14 @@ import { ApiError } from '../security/errors'
 import { unpackSource } from './archive'
 import { ArchiveTickets } from './archive-ticket'
 import { readPrivateObject } from './read-object'
+import { assertObjectKey, keyFromLocalUrl, keyFromR2Url, localScheme, r2ObjectUrl } from './object-url'
 export interface ObjectStore {
   uploadUrl(key: string, mime: string): string
   downloadUrl(key: string): string
+  /** The canonical, unsigned locator persisted for a stored object. */
+  objectUrl(key: string): string
+  /** Recovers the object key from a persisted locator. */
+  keyFromUrl(url: string): string
   read(key: string, maximum: number): Promise<Uint8Array>
   stat(key: string): Promise<{ size: number }>
   write(key: string, bytes: Uint8Array, mime: string): Promise<void>
@@ -16,8 +21,12 @@ export interface ObjectStore {
 export class PrivateR2 implements ObjectStore {
   private client: S3Client
   readonly archives: ArchiveTickets
+  private readonly endpoint: string
+  private readonly bucket: string
   constructor(config: Config) {
     this.archives = new ArchiveTickets(config.R2_SECRET_ACCESS_KEY!)
+    this.endpoint = config.R2_ENDPOINT!
+    this.bucket = config.R2_BUCKET!
     this.client = new S3Client({
       endpoint: config.R2_ENDPOINT,
       bucket: config.R2_BUCKET,
@@ -25,6 +34,15 @@ export class PrivateR2 implements ObjectStore {
       accessKeyId: config.R2_ACCESS_KEY_ID,
       secretAccessKey: config.R2_SECRET_ACCESS_KEY,
     })
+  }
+  objectUrl(key: string) {
+    return r2ObjectUrl(this.endpoint, this.bucket, key)
+  }
+  keyFromUrl(url: string) {
+    // Rows migrated before the operator backfill still carry the transitional local locator.
+    return assertObjectKey(
+      url.startsWith(localScheme) ? keyFromLocalUrl(url) : keyFromR2Url(url, this.endpoint, this.bucket),
+    )
   }
   uploadUrl(key: string, mime: string) {
     return this.client.presign(key, { method: 'PUT', expiresIn: 300, type: mime })
@@ -59,4 +77,13 @@ export class PrivateR2 implements ObjectStore {
 export function requireStore(store?: ObjectStore): ObjectStore {
   if (!store) throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Private object storage has not been configured')
   return store
+}
+/** Reads a stored object from the canonical locator the database holds. */
+export async function readStored(
+  store: ObjectStore | undefined,
+  objectUrl: string,
+  maximum: number,
+): Promise<Uint8Array> {
+  const storage = requireStore(store)
+  return storage.read(storage.keyFromUrl(objectUrl), maximum)
 }

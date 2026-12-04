@@ -7,6 +7,7 @@ import { Worker } from './runner'
 import { log } from '../logging'
 import { recoverExhausted } from '../jobs/queue'
 import type { EditingProvider } from '../modules/assistant/provider'
+import type { GuideProvider } from '../modules/build-guide/provider'
 
 // Development runs only IDs explicitly requested/resumed through authenticated routes.
 // Starting the API never drains historical jobs or sends other drawings to a provider.
@@ -22,6 +23,7 @@ export class RequestedAnalysis {
     private provider?: PlanIntelligenceProvider,
     private metrics?: Metrics,
     private editingProvider?: EditingProvider,
+    private guideProvider?: GuideProvider,
   ) {}
   start(id: string) {
     if (this.stopping || this.active.has(id) || this.resumes.has(id)) return
@@ -39,6 +41,7 @@ export class RequestedAnalysis {
         this.provider,
         this.metrics,
         this.editingProvider,
+        this.guideProvider,
       )
       this.active.set(id, worker)
       void this.process(id, worker)
@@ -55,7 +58,7 @@ export class RequestedAnalysis {
         .db`SELECT status,kind,available_at,attempts,max_attempts,lease_expires_at FROM jobs WHERE id=${id}`
       if (
         !job ||
-        !['plan.analyze', 'assistant.edit'].includes(job.kind) ||
+        !['plan.analyze', 'assistant.edit', 'build.guide'].includes(job.kind) ||
         !['queued', 'running'].includes(job.status)
       )
         return

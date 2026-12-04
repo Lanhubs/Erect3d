@@ -9,16 +9,19 @@ import {
   cadFailureMessage,
   waitForCadConversion,
   type CadConverted,
+  type CadTicket,
 } from '../src/features/import/cadTransfer'
-
-type CadTicket = { jobId: string | null; rasterAssetId?: string; width?: number; height?: number }
 
 const converted: CadConverted = {
   rasterAssetId: 'asset_raster',
+  manifestAssetId: 'asset_manifest',
   width: 2400,
   height: 1600,
   units: 'mm',
+  unitsOrigin: 'header',
   metresPerPixel: 0.025,
+  page: 1,
+  pages: 1,
   warnings: ['Layer "PUBLISH" was hidden.'],
 }
 
@@ -31,9 +34,11 @@ const cloudSession = (project: Project): CloudPersistence => ({
 
 /** The transport is faked end to end so the orchestration, not the server, is under test. */
 function stubTransport(ticket: CadTicket) {
-  const calls: string[] = []
+  const calls: string[] = [],
+    bodies: unknown[] = []
   api.request = ((path: string, method = 'GET', input?: unknown) => {
     calls.push(`${method} ${path}`)
+    bodies.push(input)
     if (path.includes('/assets/optimized-upload'))
       return Promise.resolve({ assetId: 'asset_original', metadata: {}, optimization: {} })
     if (path.endsWith('/cad/convert')) return Promise.resolve(ticket)
@@ -48,7 +53,7 @@ function stubTransport(ticket: CadTicket) {
         headers: { 'content-type': 'application/json' },
       },
     )) as typeof fetch
-  return calls
+  return { calls, bodies }
 }
 
 /**
@@ -81,7 +86,7 @@ test('a drawing is uploaded, converted, and handed back as the raster the pipeli
   const project = houseSample(),
     stages: string[] = []
   setCloudPersistence(cloudSession(project))
-  const calls = stubTransport({ jobId: 'job_1' }),
+  const { calls, bodies } = stubTransport({ jobId: 'job_1' }),
     result = await importCadDrawing(
       project,
       new File(['AC1027 drawing'], 'tower level 3.dwg'),
@@ -93,24 +98,55 @@ test('a drawing is uploaded, converted, and handed back as the raster the pipeli
   expect(calls[0]).toContain('mime=image%2Fvnd.dwg')
   expect(calls[1]).toBe(`POST /projects/${project.id}/cad/convert`)
   expect(calls[2]).toBe(`GET /projects/${project.id}/jobs/job_1`)
+  expect(bodies[1]).toEqual({
+    sourceId: result.document.id,
+    assetId: 'asset_original',
+  })
   expect(result.document.mime).toBe('image/vnd.dwg')
   expect(result.document.name).toBe('tower level 3.dwg')
   expect(result.document.metresPerPixel).toBe(0.025)
   expect(result.document.units).toBe('mm')
+  expect(result.document.page).toBe(1)
   expect(result.pages).toBe(1)
   expect(result.blob.size).toBeGreaterThan(0)
   expect(result.document.id).toMatch(/^source_[0-9a-f-]{36}$/)
 })
 
+test('a chosen layout of a sheet is the one the converter reads', async () => {
+  const project = houseSample()
+  setCloudPersistence(cloudSession(project))
+  const { bodies } = stubTransport({ jobId: 'job_1' })
+  await importCadDrawing(project, new File(['AC1027'], 'plan.dxf'), 'dxf', () => {}, 3)
+  expect(bodies[1]).toEqual({
+    sourceId: expect.any(String),
+    assetId: 'asset_original',
+    page: 3,
+  })
+})
+
 test('an already converted drawing is reused without a second job', async () => {
   const project = houseSample()
   setCloudPersistence(cloudSession(project))
-  const calls = stubTransport({ jobId: null, rasterAssetId: 'asset_raster', width: 2400, height: 1600 }),
+  const { calls } = stubTransport({
+      jobId: null,
+      rasterAssetId: 'asset_raster',
+      manifestAssetId: 'asset_manifest',
+      width: 2400,
+      height: 1600,
+      units: 'mm',
+      unitsOrigin: 'header',
+      metresPerPixel: 0.025,
+      page: 2,
+      pages: 3,
+    }),
     result = await importCadDrawing(project, new File(['AC1027'], 'plan.dxf'), 'dxf', () => {})
   expect(calls.filter((call) => call.includes('/jobs/'))).toEqual([])
   expect(result.document.mime).toBe('image/vnd.dxf')
-  expect(result.document.metresPerPixel).toBeUndefined()
-  expect(result.document.units).toBe('unknown')
+  // The stored scale and units are reported, so the plan keeps its real dimensions.
+  expect(result.document.metresPerPixel).toBe(0.025)
+  expect(result.document.units).toBe('mm')
+  expect(result.document.page).toBe(2)
+  expect(result.pages).toBe(3)
 })
 
 test('every conversion failure tells the architect what to change', () => {

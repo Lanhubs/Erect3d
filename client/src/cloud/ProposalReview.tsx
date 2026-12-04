@@ -24,17 +24,20 @@ import {
   type Acceptance,
   type Analysis,
 } from './proposalReviewModel'
+import type { AnalysisSettings } from './analysisSettings'
 export function ProposalReview({
   analysisId,
   session,
   source,
   levelId,
+  settings,
   autoApply = false,
 }: {
   analysisId: string
   session: CloudSession
   source: SourceDocument
   levelId: string
+  settings: AnalysisSettings
   autoApply?: boolean
 }) {
   const [analysis, setAnalysis] = useState<Analysis>(),
@@ -61,11 +64,7 @@ export function ProposalReview({
     if (!candidatesLoaded.current && next.length) {
       candidatesLoaded.current = true
       setCandidates(next)
-      if (
-        result.options?.engine === 'backend' &&
-        result.options.purpose === 'rebuild' &&
-        result.status === 'ready'
-      ) {
+      if (settings.engine === 'backend' && settings.purpose === 'rebuild' && result.status === 'ready') {
         setSelected(rebuildSelection(next))
         setReplaceLevel(true)
       }
@@ -119,7 +118,6 @@ export function ProposalReview({
       session,
       analysisId,
       taskKey,
-      analysis,
       acceptance,
       setAcceptance,
       candidates,
@@ -127,10 +125,11 @@ export function ProposalReview({
       allowConfirmed,
       selectedDesigns,
       replaceLevel,
+      backend: settings.engine === 'backend',
     })
   const disabled = busy || readOnly || Boolean(acceptance)
-  const backend = analysis?.options?.engine === 'backend',
-    rebuilding = analysis?.options?.purpose === 'rebuild'
+  const backend = settings.engine === 'backend',
+    rebuilding = settings.purpose === 'rebuild'
   const cannotApply = blocksAcceptance({
     busy,
     readOnly,

@@ -1,9 +1,9 @@
 import type { CadPoint, CadScene, CadStroke } from './types'
+import { pageLayout } from './layout'
 
 export type RenderedSvg = { svg: string; width: number; height: number; pixelsPerUnit: number }
 
-const padding = 24,
-  minimumStroke = 1.6,
+const minimumStroke = 1.6,
   maximumLabels = 4000,
   minimumLabelPixels = 7,
   fontStack = "'DejaVu Sans','Liberation Sans','Noto Sans',Arial,sans-serif"
@@ -32,17 +32,8 @@ function path(points: CadPoint[], closed: boolean): string {
  * downwards, so the vertical axis is flipped while laying out.
  */
 export function sceneToSvg(scene: CadScene, longSide = 3000): RenderedSvg {
-  const extentX = Math.max(1e-6, scene.bounds.maxX - scene.bounds.minX),
-    extentY = Math.max(1e-6, scene.bounds.maxY - scene.bounds.minY),
-    longest = Math.max(extentX, extentY),
-    interior = Math.max(16, longSide - padding * 2),
-    pixelsPerUnit = interior / longest,
-    width = Math.max(2, Math.round(extentX * pixelsPerUnit) + padding * 2),
-    height = Math.max(2, Math.round(extentY * pixelsPerUnit) + padding * 2)
-  const at = (point: CadPoint): CadPoint => ({
-    x: padding + (point.x - scene.bounds.minX) * pixelsPerUnit,
-    y: height - padding - (point.y - scene.bounds.minY) * pixelsPerUnit,
-  })
+  const page = pageLayout(scene.bounds, longSide),
+    at = page.toPixel
   const strokes = scene.strokes
     .map((shape: CadStroke) => ({ ...shape, points: shape.points.map(at) }))
     .filter((shape) => shape.points.length > 1)
@@ -51,7 +42,7 @@ export function sceneToSvg(scene: CadScene, longSide = 3000): RenderedSvg {
   const labels = scene.labels
     .map((label) => {
       const anchor = at({ x: label.x, y: label.y }),
-        size = label.height * pixelsPerUnit
+        size = label.height * page.pixelsPerUnit
       return size < minimumLabelPixels
         ? null
         : `<text x="${round(anchor.x)}" y="${round(anchor.y)}" font-size="${round(size)}" font-family="${fontStack}" fill="black">${escape(label.text)}</text>`
@@ -60,9 +51,9 @@ export function sceneToSvg(scene: CadScene, longSide = 3000): RenderedSvg {
     .slice(0, maximumLabels)
     .join('')
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="white"/><g stroke="black" stroke-width="${minimumStroke}" stroke-linejoin="round" stroke-linecap="round" fill="none">${strokes}</g><g>${labels}</g></svg>`,
-    width,
-    height,
-    pixelsPerUnit,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${page.width}" height="${page.height}" viewBox="0 0 ${page.width} ${page.height}"><rect width="100%" height="100%" fill="white"/><g stroke="black" stroke-width="${minimumStroke}" stroke-linejoin="round" stroke-linecap="round" fill="none">${strokes}</g><g>${labels}</g></svg>`,
+    width: page.width,
+    height: page.height,
+    pixelsPerUnit: page.pixelsPerUnit,
   }
 }

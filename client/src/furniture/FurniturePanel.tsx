@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Calibration, Level, Point, SourceDocument, Wall, Selection } from '../domain/types'
 import { useProject } from '../state/project'
 import { acceptFurniture } from './acceptance'
-import { newFurniture } from './entities'
+import { placeFurnitureIntelligently } from './placement'
 import { furnitureLabel, furnitureTypes, type FurnitureType } from './types'
 import { furnitureSourceKey, useFurnitureAnalysis } from './useFurnitureAnalysis'
 import { useFurnitureReview } from './reviewState'
@@ -72,15 +72,9 @@ export function FurniturePanel({
   }, [detect, completed, walls, source, level, analysis])
   const current = key === furnitureSourceKey(level, source) ? candidates : []
   const add = () => {
-    const room = level.rooms.find((item) => item.id === useProject.getState().selection?.id) || level.rooms[0]
-    const points = room?.polygon || level.slabs?.[0]?.polygon || []
-    const position = points.length
-      ? {
-          x: points.reduce((s, p) => s + p.x, 0) / points.length,
-          z: points.reduce((s, p) => s + p.z, 0) / points.length,
-        }
-      : { x: 0, z: 0 }
-    const object = newFurniture(level, type, position)
+    const selected = useProject.getState().selection
+    const preferredRoomId = selected?.kind === 'room' ? selected.id : undefined
+    const object = placeFurnitureIntelligently(level, levels, type, { roomId: preferredRoomId })
     editProject((project) => {
       const owner = project.buildings[0].levels.find((item) => item.id === level.id)!
       owner.furniture ||= []

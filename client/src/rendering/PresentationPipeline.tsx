@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { Vector2 } from 'three'
 import type { RenderPipeline } from 'three/webgpu'
 import { useGraphicsSettings } from './GraphicsRuntime'
 import { useGraphicsPreparation } from './GraphicsPreparation'
+import { createAmbientOcclusion, supportsAmbientOcclusion } from './ambientOcclusion'
+import type { AmbientOcclusion } from './ambientOcclusion'
 // High quality gets a half-resolution contact-depth pass. Balanced uses MSAA
 // and renderer tone mapping directly, with no extra scene redraws.
 export function PresentationPipeline({
@@ -12,10 +15,11 @@ export function PresentationPipeline({
   enabled?: boolean
   onFailure?: () => void
 }) {
-  const { gl, scene, camera, invalidate } = useThree(),
+  const { gl, scene, camera, invalidate, size } = useThree(),
     { tier, optimized } = useGraphicsSettings()
   const preparation = useGraphicsPreparation()
   const pipeline = useRef<RenderPipeline | null>(null)
+  const composer = useRef<AmbientOcclusion | null>(null)
   const dispose = useRef(() => {})
   const failed = useRef(false),
     frames = useRef(0),
@@ -87,10 +91,48 @@ export function PresentationPipeline({
       dispose.current = () => {}
     }
   }, [gl, scene, camera, tier, optimized, invalidate, enabled, stop])
+  // The WebGL renderer gets ambient occlusion from a composer. It is the only
+  // path that draws it, so the two occlusion effects never run together.
+  useEffect(() => {
+    if (!enabled || !optimized || tier === 'performance' || !supportsAmbientOcclusion(gl)) return
+    let cancelled = false
+    const prepare = async () => {
+      try {
+        const { width, height } = gl.getSize(new Vector2())
+        const created = await createAmbientOcclusion({
+          renderer: gl,
+          scene,
+          camera,
+          width,
+          height,
+          samples: tier === 'high' ? 16 : 8,
+        })
+        if (cancelled) {
+          created.dispose()
+          return
+        }
+        composer.current = created
+        invalidate()
+      } catch (error) {
+        // A viewport that cannot afford the composer still has to draw.
+        if (import.meta.env.DEV) console.warn('Ambient occlusion fell back to a direct render.', error)
+      }
+    }
+    void prepare()
+    return () => {
+      cancelled = true
+      composer.current?.dispose()
+      composer.current = null
+    }
+  }, [gl, scene, camera, tier, optimized, invalidate, enabled])
+  useEffect(() => {
+    composer.current?.setSize(size.width, size.height)
+  }, [size])
   useFrame(() => {
     if (!preparation.ready || failed.current) return
     try {
-      if (pipeline.current) pipeline.current.render()
+      if (composer.current) composer.current.render()
+      else if (pipeline.current) pipeline.current.render()
       else gl.render(scene, camera)
       frames.current++
       if (import.meta.env.DEV) gl.domElement.dataset.renderedFrames = String(frames.current)

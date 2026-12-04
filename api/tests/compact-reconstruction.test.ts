@@ -87,21 +87,16 @@ test('one compact interpretation retains exact geometry, hosts, sport context an
     wallId: 'w1',
     windowConstruction: { mullions: 2 },
   })
-  expect(() =>
-    expandReconstruction({
-      ...source,
-      walls: [
-        {
-          id: 'bad',
-          points: [
-            [0.1, 2],
-            [0.2, 0.1],
-          ],
-        },
-      ],
-    }),
-  ).toThrow()
-  const measured = result.candidates.filter((item) => item.kind === 'wall')
+  const bad = {
+    id: 'bad',
+    points: [
+      [0.1, 2],
+      [0.2, 0.1],
+    ],
+  }
+  expect(() => expandReconstruction({ ...source, walls: [bad] })).toThrow()
+  const walls = result.candidates.filter((item) => item.kind === 'wall')
+  const measured = walls.map((item, index) => ({ ...item, id: `cv_wall_${index}` }))
   const refs = expandReconstruction(
     {
       ...source,
@@ -169,7 +164,7 @@ test('dense measurement grammar stays constant while every source label remains 
   const schema = compactReconstructionSchema(0)
   for (const count of [1, 25, 400, 481, 2000]) expect(compactReconstructionSchema(count)).toEqual(schema)
   const wall = expandReconstruction(source).candidates[0]
-  const measured = Array.from({ length: 481 }, (_, i) => ({ ...wall, id: `measured-${i}` }))
+  const measured = Array.from({ length: 481 }, (_, i) => ({ ...wall, id: `cv_wall_${i}` }))
   const labels = Object.fromEntries(
     Array.from({ length: 20 }, (_, i) => [String(i * 25), '0'.repeat(Math.min(25, 481 - i * 25))]),
   )

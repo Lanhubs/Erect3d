@@ -1,5 +1,6 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 import type { MaterialKey } from '../domain/types'
+import { pbrSurfaceMaps } from './pbrMaps'
 
 const textures = new Map<MaterialKey, CanvasTexture>()
 function pattern(key: MaterialKey): CanvasTexture {
@@ -104,4 +105,12 @@ export function floorTexture(key: MaterialKey): CanvasTexture {
     textures.set(key, texture)
   }
   return texture
+}
+
+export function floorMaterialMaps(key: MaterialKey) {
+  const repeat = key === 'tile' || key === 'porcelain-tile' ? 1.6 : 1
+  return {
+    map: floorTexture(key),
+    ...pbrSurfaceMaps(key, repeat, repeat),
+  }
 }

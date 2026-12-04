@@ -1,4 +1,5 @@
 import type { Intelligence, Candidate } from '../../contracts/analysis'
+import type { VectorGeometry } from '../cad/vector-index'
 export type IntelligenceInput = {
   bytes: Uint8Array
   mime: string
@@ -7,6 +8,8 @@ export type IntelligenceInput = {
   candidates: Candidate[]
   pass: string
   sourceText?: import('../../contracts/source-text').SourceText
+  /** The exact geometry of a vector drawing, when the source stated it. */
+  vectorGeometry?: VectorGeometry
   labelReadings?: Intelligence['labelReadings']
   levelContext?: import('./level-context').ReconstructionLevelContext
   region?: { x: number; y: number; width: number; height: number }

@@ -36,7 +36,6 @@
   "src/geometry/articulationCompiler.ts": 214,
   "src/geometry/roof.ts": 274,
   "src/intelligence/convertProposal.ts": 286,
-  "src/rendering/analyze.ts": 204,
   "src/rendering/BuildingScene.tsx": 313,
   "src/rendering/FenceScene.tsx": 275,
   "src/rendering/GraphicsBenchmark.tsx": 257,

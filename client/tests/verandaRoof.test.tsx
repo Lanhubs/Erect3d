@@ -12,6 +12,7 @@ import { rebuildImportedRoof } from '../src/domain/roofDesign'
 import { polygonArea, buildingQuantities } from '../src/geometry/quantities'
 import { VerandaControls } from '../src/features/inspector/VerandaControls'
 import { transformElement } from '../src/domain/elementEditing'
+import { ROOF_THICKNESS } from '../src/geometry/roofSeat'
 
 const rect = (x: number, z: number, w: number, d: number): Point[] => [
   { x, z },
@@ -135,13 +136,19 @@ test('all roof styles close at concave wall and courtyard boundaries along the a
       outer,
       [hole],
     )
-    const panels = roofClosurePanels([outer, hole], layout.faces, 3)
-    expect(panels.length).toBeGreaterThan(0)
-    expect(panels.some((face) => face.some(([x, , z]) => x === 5 && z > 3))).toBe(true)
-    expect(panels.some((face) => face.some(([x, , z]) => x === 1 && z >= 2 && z <= 4))).toBe(true)
+    const panels = roofClosurePanels([outer, hole], layout.faces, 3),
+      samples = [outer, hole].flatMap((ring) =>
+        ring.map((a, index) => {
+          const b = ring[(index + 1) % ring.length]
+          return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+        }),
+      ),
+      needsInfill = samples.some((point) => (roofHeightAt(layout.faces, point) ?? 3) - ROOF_THICKNESS > 3.005)
+    // A seated soffit needs no decorative patch; a higher roof edge must close.
+    expect(panels.length > 0).toBe(needsInfill)
     for (const face of panels)
       for (const [x, y, z] of face.slice(2)) {
-        expect(y).toBeCloseTo(Math.max(3, roofHeightAt(layout.faces, { x, z })! - 0.04), 4)
+        expect(y).toBeCloseTo(Math.max(3, roofHeightAt(layout.faces, { x, z })! - ROOF_THICKNESS), 4)
       }
   }
 })

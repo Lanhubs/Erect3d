@@ -23,3 +23,12 @@ export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data
 }
 export const param = (context: Context, key: string) => parse(id, context.req.param(key))
+
+/** A JSON value carried in a query string, rejected as a contract failure rather than a crash. */
+export function jsonValue(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new ApiError(422, 'VALIDATION_ERROR', 'Send valid JSON')
+  }
+}

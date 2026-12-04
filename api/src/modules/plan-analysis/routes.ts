@@ -3,9 +3,9 @@ import { z } from 'zod'
 import type { Database } from '../../db/connection'
 import type { Config } from '../../config/env'
 import type { ApiEnv } from '../../middleware/types'
-import { analysisJob, analysisRequest, candidateSchema, intelligenceSchema } from '../../contracts/analysis'
+import { analysisJob, analysisRequest, intelligenceSchema } from '../../contracts/analysis'
 import { body, param, parse } from '../../contracts/http'
-import { id, revision } from '../../contracts/primitives'
+import { id } from '../../contracts/primitives'
 import { authorize } from '../../security/permissions'
 import { ApiError, requireValue } from '../../security/errors'
 import { requestAnalysis } from './service'
@@ -18,28 +18,24 @@ import { analysisPasses } from '../ai/passes'
 import { reviewModel } from './review-model'
 import { promptVersion } from '../ai/gemini'
 import { presentAnalysis } from './presentation'
-const review = z
-  .object({
-    operationId: id,
-    baseRevision: revision,
-    candidateIds: z.array(id).max(1000),
-    edits: z.array(candidateSchema).max(1000).default([]),
-    allowConfirmedIds: z.array(id).max(1000).default([]),
-    designIds: z.array(id).max(20).default([]),
-    replaceLevel: z.boolean().default(false),
-  })
-  .strict()
+import { recentAnalysis } from './lookup'
+import { review } from './review-input'
 export function analysisRoutes(db: Database, config: Config, startRequested?: (id: string) => void) {
   const routes = new Hono<ApiEnv>()
   routes.get('/projects/:projectId/analysis', async (context) => {
     const projectId = param(context, 'projectId'),
-      query = parse(z.object({ sourceId: id, levelId: id }).strict(), context.req.query())
+      query = parse(
+        z.object({ sourceId: id, levelId: id, options: z.string().optional() }).strict(),
+        context.req.query(),
+      )
     await authorize(db, context.get('actor'), projectId)
-    const [row] =
-      await db`SELECT a.id AS "analysisId",a.status FROM analyses a JOIN jobs j ON j.id=a.id JOIN projects p ON p.id=a.project_id
-      WHERE a.project_id=${projectId} AND j.payload->>'sourceId'=${query.sourceId} AND j.payload->>'levelId'=${query.levelId}
-      AND a.prompt_version=${promptVersion} AND a.status IN ('pending','ready') AND (j.payload->'context'->>'revision')::bigint=p.revision ORDER BY a.created_at DESC LIMIT 1`
-    return context.json(row || null)
+    const row = await recentAnalysis(db, {
+      projectId,
+      sourceId: query.sourceId,
+      levelId: query.levelId,
+      settings: query.options,
+    })
+    return context.json(row)
   })
   routes.post('/projects/:projectId/analysis', async (context) => {
     const result = await requestAnalysis(

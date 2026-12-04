@@ -79,6 +79,7 @@ export function ViewerCanvas({
               mode={display.quality}
               optimized={benchmark?.optimized ?? true}
               fixedDpr={benchmark?.continuous ? 1 : undefined}
+              levelCount={building.levels.length}
               sampleAll={benchmark?.continuous}
               onResolution={display.setRenderDpr}
               onPrepared={startup.prepared}

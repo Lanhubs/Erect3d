@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FiCloud, FiFile } from 'react-icons/fi'
+import { FiCloud, FiFile, FiUpload } from 'react-icons/fi'
 import { capabilities } from '../cloud/api'
 import { exportCadSheet } from '../cloud/cadExport'
 import { cloudPersistence } from '../state/persistenceMode'
@@ -58,7 +58,7 @@ export function ExportMenu() {
   return (
     <details className="studio-menu studio-export">
       <summary aria-label="Export drawing" data-tooltip="Export a DXF or DWG sheet for CAD tools">
-        <FiFile />
+        <FiUpload />
       </summary>
       <div>
         <strong>Take this building to CAD</strong>

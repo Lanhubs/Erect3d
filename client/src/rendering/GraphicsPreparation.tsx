@@ -48,7 +48,12 @@ export function GraphicsPreparation({
         if (cancelled) return
         gl.domElement.dataset.preparation = 'shaders'
         if (import.meta.env.DEV) console.info('Graphics startup: shader preparation')
-        if (!skip.has('warmup')) await gl.compileAsync(scene, camera)
+        if (!skip.has('warmup')) {
+          await Promise.race([
+            gl.compileAsync(scene, camera),
+            new Promise<void>((resolve) => setTimeout(resolve, 10000)),
+          ])
+        }
         succeeded = true
         if (import.meta.env.DEV) console.info('Graphics startup: scene prepared')
       } catch (error) {

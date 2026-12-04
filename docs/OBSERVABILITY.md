@@ -21,6 +21,24 @@ Raw exception messages, provider responses, SQL, prompts, document bodies, cooki
 credentials and source URLs are not logged. Redaction is bounded and tolerates circular
 values. Instrumentation failure must never interrupt an edit or worker lease.
 
+## Classified failures
+
+`app.onError` answers an unexpected failure with the generic `INTERNAL_ERROR` code the
+client already knows, and logs a classification beside it: `SCHEMA_MISMATCH` when the
+driver reports an undefined table, column, function, object or catalog, `CONFLICT` for a
+unique-constraint violation, `DATABASE_UNAVAILABLE` for a connection failure,
+`DATABASE_TIMEOUT`, `CONSTRAINT_VIOLATION` and `DATA_ERROR`. The driver's own state is
+recorded as a code next to it, never its message, so a stale database is recognisable
+without a statement or a connection string reaching the log.
+
+A database behind the code is the common cause of `SCHEMA_MISMATCH`, because every write
+that touches a new column fails with a driver error the client cannot read. The API and
+the worker therefore compare the migration files this build carries with the
+`schema_migrations` ledger at startup and log `schema.pending_migrations` with the file
+names and the command that applies them. `GET /ready` reports the same list under
+`schema`, and a production instance answers `503` with `status: "degraded"` until the
+migrations are applied.
+
 ## Incident reporting (optional)
 
 Reporting is **off while `SENTRY_DSN` is empty**: no client is created, the Hono application keeps
@@ -73,6 +91,8 @@ retention and access controls; no hosted account or production collector is prov
 ## Operations
 
 - `/health` checks process liveness; `/ready` checks configured dependencies.
+- `SCHEMA_MISMATCH` in `http.error` means the database is behind the code: run
+  `bun run migrate` against it. `schema.pending_migrations` names the files.
 - Correlate an API response's `X-Request-Id` with `http.request`, `http.error` and worker
   `requestId` fields. Find worker failures by `jobId`, `projectId`, `kind` and `code`.
 - `AI_AUTH_FAILED` requires checking server credentials; `AI_TIMEOUT` or `AI_UPSTREAM`

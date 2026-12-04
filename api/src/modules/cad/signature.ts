@@ -1,3 +1,5 @@
+import { CadFailure } from './types'
+
 export type CadFormat = 'dwg' | 'dxf'
 const dwgVersion = /^AC10\d{2}/
 const sectionMarker = /(?:^|\r?\n)[ \t]*0[ \t]*\r?\n[ \t]*SECTION/
@@ -36,4 +38,15 @@ export function cadMimeToFormat(mime: string): CadFormat | null {
   if (mime === 'image/vnd.dwg') return 'dwg'
   if (mime === 'image/vnd.dxf') return 'dxf'
   return null
+}
+
+/**
+ * A binary DXF is a different file format, so it is named rather than left to fail as text.
+ */
+export function assertAsciiDxf(bytes: Uint8Array) {
+  if (isBinaryDxf(bytes))
+    throw new CadFailure(
+      'BINARY_DXF_UNSUPPORTED',
+      'AutoCAD Binary DXF is not supported. Save the drawing as ASCII DXF or DWG and import it again.',
+    )
 }

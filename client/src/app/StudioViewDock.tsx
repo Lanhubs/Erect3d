@@ -1,6 +1,7 @@
-import { FiMoreHorizontal, FiNavigation, FiPlay, FiSliders } from 'react-icons/fi'
+import { FiBookOpen, FiMoreHorizontal, FiNavigation, FiPlay, FiSliders } from 'react-icons/fi'
 import type { Selection } from '../domain/types'
 import type { View } from '../state/project'
+import { BuildGuideEntry } from '../features/buildGuide/BuildGuideEntry'
 import { choose, type WorkspaceMode } from './menuChoice'
 
 type Props = {
@@ -64,6 +65,10 @@ export function StudioViewDock({
         <FiPlay />
         <span>Present</span>
       </button>
+      <BuildGuideEntry className="studio-guide" tooltip="Build guide & budget">
+        <FiBookOpen />
+        <span>Guide</span>
+      </BuildGuideEntry>
       <details className="studio-menu studio-view-menu">
         <summary aria-label="More view modes">
           <FiMoreHorizontal />

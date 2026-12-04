@@ -133,6 +133,25 @@ entities, so it stays labelled experimental. LibreDWG is GPLv3 and is installed 
 redistributed here; ODA File Converter can fill the same role behind the same wrapper contract.
 [The CAD guide](api/docs/CAD_DRAWINGS.md) covers the limits, the job and the migration.
 
+## Build guide & budget
+
+The **Guide** button in the workspace view dock opens a self-build guide and budget for the building
+you have drawn (also under _Analyze building_). It asks
+where you are building and what the land is like, then produces a construction cost range from
+shell to full build, a phase-by-phase programme, a materials shopping list, the setting-out and
+reinforcement schedules, and a trade-by-trade playbook for an owner who manages the trades without
+an engineer. It is opt-in: nothing is computed or saved until you ask for it, and your answers then
+travel with the project.
+
+Every price is indicative and every price is editable. Indicative country rate cards for Nigeria,
+Ghana, Kenya and Côte d'Ivoire are bundled with their source notes and dates; a blank card is there
+for people with their own prices. Structural sizes are shown as rule-of-thumb values and labelled
+as such, because an engineer still has to size them for your soil and code. The guide is a planning
+aid, not a design and not a quotation. An optional AI layer may write prose and suggest a new price
+range for a named line, but it never changes a number; it stays off unless an operator enables it
+deliberately. [The build guide](docs/BUILD_GUIDE.md) covers the engine, the rate cards, the limits
+and the guardrails.
+
 ## Builds, film and deployment
 
 `bun run build` builds the editor and independent film website into `client/dist`, with
@@ -140,6 +159,7 @@ the film mounted at `/motion/erect3d-film/`. The film's assets stay outside edit
 and offline caching. Use `bun run dev:film` for independent development.
 
 - [Film build, capture and MP4 export](motion-video/README.md)
+- [Build guide and budget](docs/BUILD_GUIDE.md)
 - [Detailed plan interpretation, model configuration and verification limits](api/docs/DETAILED_PLAN_INTERPRETATION.md)
 - [VPS deployment, TLS, backups and operations](api/docs/VPS.md)
 - [API architecture](api/docs/ARCHITECTURE.md) and [editor architecture](client/ARCHITECTURE.md)

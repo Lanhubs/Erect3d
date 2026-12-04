@@ -41,8 +41,8 @@ async function pending() {
   await createProject(h.app, user, project)
   const key = `private/${project.id}/${assetId}`
   await store.write(key, bytes)
-  await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-    VALUES (${assetId},${project.id},${user.id},${key},'Plan','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 100, height: 100, orientation: 1 }}::jsonb)`
+  await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+    VALUES (${assetId},${project.id},${user.id},${store.objectUrl(key)},'Plan','image/png',${bytes.length},'source','ready',${bytesHash(bytes)},${{ width: 100, height: 100, orientation: 1 }}::jsonb)`
   const response = await request(h.app, user, `/projects/${project.id}/analysis`, 'POST', {
     sourceAssetId: assetId,
     sourceId,
@@ -161,9 +161,9 @@ test('cancelled derived output is cleaned up and cannot overwrite a committed as
     metadata: {},
   }
   await writeDerivedAsset(h.db, store, job, assetId, output)
-  const [asset] = await h.db`SELECT object_key FROM assets WHERE id=${assetId}`
+  const [asset] = await h.db`SELECT object_url FROM assets WHERE id=${assetId}`
   await writeDerivedAsset(h.db, store, job, assetId, { ...output, bytes: new Uint8Array([9, 9]) })
-  expect([...(await store.read(asset.object_key, 100))]).toEqual([1, 2, 3])
+  expect([...(await store.read(store.keyFromUrl(asset.object_url), 100))]).toEqual([1, 2, 3])
   await h.db`UPDATE jobs SET status='cancelled' WHERE id=${job.id}`
   const count = store.objects.size
   await expect(writeDerivedAsset(h.db, store, job, newId('asset'), output)).rejects.toThrow(

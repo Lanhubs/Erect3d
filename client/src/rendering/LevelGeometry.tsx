@@ -18,6 +18,8 @@ import { ColumnInstances } from './ColumnInstances'
 import { useGraphicsSettings } from './GraphicsRuntime'
 import { RailingInstances } from './RailingInstances'
 import { createOpeningIndex } from '../geometry/hostedOpenings'
+import { hasWallJoin, resolveWallJunctions, validateWallGeometry } from '../geometry/junctions'
+import { SceneIssue } from './SceneIssue'
 export function LevelGeometry({
   level,
   levels,
@@ -39,11 +41,14 @@ export function LevelGeometry({
 } & { level: Level; levels: Level[]; generatedIds: ReadonlySet<string>; curtainIds: ReadonlySet<string> }) {
   const { optimized } = useGraphicsSettings()
   const openingIndex = useMemo(() => createOpeningIndex(), []),
-    hosted = openingIndex(level)
-  const facadeIds = useMemo(
-    () => (optimized ? batchedFacadeIds(level, generatedIds, selection) : new Set<string>()),
-    [level, generatedIds, selection, optimized],
-  )
+    hosted = openingIndex(level),
+    joins = useMemo(() => resolveWallJunctions(level.walls), [level.walls])
+  const facadeIds = useMemo(() => {
+    const ids = optimized ? batchedFacadeIds(level, generatedIds, selection) : new Set<string>()
+    // Boxes cannot represent a mitred end; joined walls use the prism renderer.
+    for (const [id, join] of joins) if (hasWallJoin(join)) ids.delete(id)
+    return ids
+  }, [level, generatedIds, selection, optimized, joins])
   const rails = useMemo(
     () =>
       optimized
@@ -66,8 +71,13 @@ export function LevelGeometry({
     () => (ceiling || walk || roofShown ? ceilingPlan(level, levels) : []),
     [ceiling, walk, roofShown, level, levels],
   )
+  const wallIssues = useMemo(
+    () => validateWallGeometry(level),
+    [level.walls, level.doors, level.windows, level.passages],
+  )
   return (
     <>
+      <SceneIssue id={`walls:${level.id}`} message={wallIssues.map((issue) => issue.message).join(' ')} />
       {level.slabs?.map((slab) => (
         <SlabMesh key={slab.id} slab={slab} selection={selection} select={select} />
       ))}
@@ -87,6 +97,7 @@ export function LevelGeometry({
             selection={selection}
             select={select}
             openDoors={openDoors}
+            join={joins.get(wall.id)}
           />
         ))}
       {level.doors

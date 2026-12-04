@@ -10,6 +10,9 @@ export const scalar = z.number().finite().min(-1_000_000).max(1_000_000)
 export const positive = scalar.refine((value) => value > 0, 'Must be positive')
 export const point = z.object({ x: scalar, z: scalar }).strict()
 export const polygon = z.array(point).min(3).max(4096)
+export const fraction = z.number().min(0).max(1)
+/** A point in normalized image space, origin at the top left of the upright image. */
+export const imagePoint = z.object({ x: fraction, y: fraction }).strict()
 export const color = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 export const material = z.enum([
   'plaster',

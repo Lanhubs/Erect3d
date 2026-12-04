@@ -32,6 +32,7 @@ export const roof = z
     overhang: z.number().min(0).max(100),
     ridgeDirection: z.enum(['auto', 'x', 'z']).optional(),
     fasciaDepth: positive.optional(),
+    fasciaThickness: positive.optional(),
     elevationOffset: scalar.optional(),
   })
   .strict()

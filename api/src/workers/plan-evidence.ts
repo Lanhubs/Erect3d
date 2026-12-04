@@ -4,12 +4,31 @@ import type { SourceRegion } from './source-region'
 import type { Project } from '../contracts/project'
 import type { SourceText } from '../contracts/source-text'
 import type { PlanIntelligenceProvider } from '../modules/ai/provider'
+import type { Candidate } from '../contracts/analysis'
 import { intelligenceSchema } from '../contracts/analysis'
 import { withLevelContext } from '../modules/ai/level-context'
 import { measureReconstructionSource } from './source-measurements'
 import { readSourceText } from './source-text'
 import { analysisProgress } from './analysis-progress'
 import { assertLease } from '../jobs/lease'
+import { readVectorEvidence, type VectorEvidence } from './vector-evidence'
+
+/** The list the interpreter reads is trimmed to this many candidates. */
+export const candidateBudget = 2000
+
+/**
+ * The vector reading joins the measured candidates, so the budget is reserved for it. Without the
+ * reservation the measured list would fill the budget and the exact geometry would be trimmed away.
+ */
+export function mergeVectorCandidates(
+  measured: Candidate[],
+  vector: Candidate[],
+  budget = candidateBudget,
+): Candidate[] {
+  if (!vector.length) return measured.slice(0, budget)
+  const room = Math.max(0, budget - vector.length)
+  return [...measured.slice(0, room), ...vector]
+}
 
 export async function readPlanEvidence(
   backend: boolean,
@@ -43,22 +62,34 @@ export async function readPlanEvidence(
     })
     return sourceText
   }
-  const [measurements, sourceText] = await Promise.all([
+  const sourceAssetId = (job.payload as { sourceAssetId?: string })?.sourceAssetId
+  const [measurements, sourceText, vector] = await Promise.all([
     measureReconstructionSource(backend, bytes, region),
     text(),
+    sourceAssetId ? readVectorEvidence(db, sourceAssetId) : undefined,
   ])
-  return { ...measurements!, sourceText }
+  const evidence: VectorEvidence | undefined = vector
+  return {
+    ...measurements!,
+    candidates: mergeVectorCandidates(measurements?.candidates || [], evidence?.candidates || []),
+    sourceText,
+    ...(evidence ? { vector: evidence } : {}),
+  }
 }
 export function withPlanContext(
   provider: PlanIntelligenceProvider,
   project: Project | undefined,
   levelId: string,
-  sourceText?: SourceText,
+  evidence: { sourceText?: SourceText; vector?: VectorEvidence } = {},
 ): PlanIntelligenceProvider {
-  const contextual = withLevelContext(provider, project, levelId)
+  const { sourceText, vector } = evidence,
+    contextual = withLevelContext(provider, project, levelId)
   return {
     async interpret(input, signal) {
-      const response = await contextual.interpret({ ...input, sourceText }, signal)
+      const response = await contextual.interpret(
+        { ...input, sourceText, ...(vector ? { vectorGeometry: vector.geometry } : {}) },
+        signal,
+      )
       return {
         ...response,
         proposal: {

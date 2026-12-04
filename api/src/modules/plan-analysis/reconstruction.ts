@@ -10,7 +10,9 @@ import { validateGeometry } from '../projects/geometry-validation'
 import { reconstructionPlacement } from './floor-placement'
 import { roofRegions } from '../../../../client/src/geometry/roofRegions'
 import { generatedRoof } from '../../../../client/src/domain/roofDesign'
-import { defaultRoof } from '../../../../client/src/domain/types'
+import { suggestRoofForm } from '../../../../client/src/domain/roofForm'
+import { defaultRoofFor, footprintShape } from './roof-default'
+import { applyFinishes } from './finishes'
 import { repairGeneratedFence } from '../../../../client/src/geometry/site'
 import { validateFootprint } from './footprint-validation'
 import { inSourceRegion } from '../../workers/source-region'
@@ -146,24 +148,17 @@ export function buildReconstruction(
       envelope.length >= 3 ? [envelope] : floor.rooms.map((room) => room.polygon),
       voids,
     )
-    const flatDefault = [
-      'office',
-      'office-tower',
-      'apartment',
-      'hotel',
-      'mixed-use',
-      'mall',
-      'school',
-      'hospital',
-      'public',
-      'industrial',
-    ].includes(typology)
     const roof =
       next.roof ||
       floor.roof ||
-      (flatDefault
-        ? { ...defaultRoof, shape: 'hidden' as const, material: 'membrane' as const, pitch: 0 }
-        : defaultRoof)
+      (envelope.length >= 3
+        ? suggestRoofForm({
+            intent: proposal.understanding?.roofIntent,
+            typology,
+            storeys: building.levels.length,
+            footprint: footprintShape(envelope),
+          })
+        : defaultRoofFor(typology))
     if (!next.roof && !floor.roof) {
       next.roof = { ...roof }
       floor.roof = { ...roof }
@@ -187,6 +182,7 @@ export function buildReconstruction(
       floor.autoRoof = regions.length > 0
     }
   }
+  applyFinishes(converted, floor, proposal)
   applyArchitecturalSystems(converted, effective, analysisId, proposal, candidates, dimensions)
   if (rebuilding) repairGeneratedFence(next)
   const validated = parse(projectSchema, converted)

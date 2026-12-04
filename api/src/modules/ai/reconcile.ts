@@ -3,6 +3,7 @@ import { ProviderFailure } from './provider'
 import { checkCandidate, type ImageScale } from './candidateChecks'
 import { sameWallBand, mergeWallBand } from './wall-band'
 import { mergeLabelEvidence } from './label-evidence'
+import { vectorAmbiguities, vectorConflictPrefix, vectorConflicts } from '../plan-analysis/vector-reading'
 export { analysisPasses } from './passes'
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y)
@@ -93,6 +94,29 @@ export function reconcile(
     }
     return id
   }
+  // The drawing stated the geometry exactly, so the reading is checked against it and every
+  // disagreement becomes a recorded question rather than a silent choice.
+  const understanding = proposals.find((item) => item.understanding)?.understanding
+  const manifest = [...deterministic, ...proposals.flatMap((item) => item.candidates)].filter((candidate) =>
+    candidate.id.startsWith('vx_'),
+  )
+  const conflicts = manifest.length
+    ? vectorConflicts({
+        reading: [...map.values()],
+        manifest,
+        present: new Set([...map.keys(), ...aliases.keys()]),
+        hosts: new Set([
+          ...[...map.values()].filter((item) => item.kind === 'wall').map((item) => item.id),
+          ...currentModel
+            .filter((item) => item.kind === 'wall')
+            .map((item) => item.targetId)
+            .filter((id): id is string => Boolean(id)),
+        ]),
+        dispositions: [...decisions.values()],
+        footprint: understanding?.footprint,
+      })
+    : []
+  for (const conflict of conflicts) warnings.push(`${conflict.code}: ${conflict.question} ${conflict.reason}`)
   for (const candidate of map.values()) {
     if (candidate.wallId) candidate.wallId = resolve(candidate.wallId)
     if (
@@ -110,13 +134,21 @@ export function reconcile(
     }
   }
   if (map.size > 2000) throw new ProviderFailure('AI_TOO_MANY_CANDIDATES', false)
+  const previous = understanding?.ambiguities || []
+  const kept = previous.filter((entry) => !entry.id.startsWith(vectorConflictPrefix))
+  const ambiguities = [...kept, ...vectorAmbiguities(conflicts)].slice(0, 50)
   return {
     ...mergeLabelEvidence(proposals),
     coordinatesVersion: 1,
     coordinateSystem: 'normalized-image-top-left',
     candidates: [...map.values()],
     warnings: [...warnings, ...proposals.flatMap((item) => item.warnings)].slice(0, 100),
-    understanding: proposals.find((item) => item.understanding)?.understanding,
+    understanding: understanding
+      ? {
+          ...understanding,
+          ...(ambiguities.length || kept.length !== previous.length ? { ambiguities } : {}),
+        }
+      : undefined,
     architecturalRequirements: proposals.some((item) => item.architecturalRequirements)
       ? {
           typology:

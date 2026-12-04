@@ -1,5 +1,5 @@
 import { api, privateAssetUrl, browserLock } from './api'
-import { getBlob, putBlob, getTask, putTask } from './cache'
+import { getBlob, putBlob, deleteBlob, getTask, putTask } from './cache'
 import type { SourceDocument } from '../domain/types'
 import { isCadMime, isPdfMime } from '../domain/sourceMime'
 export type SourceLink = { source_id: string; original_asset_id: string; raster_asset_id: string }
@@ -34,8 +34,16 @@ export async function loadPrivateSource(key: string, projectId: string, id: stri
   if (cached) return cached
   const sourceId = id.replace(/:original$/, '')
   const link = (await sourceLinks(projectId)).find((link) => link.source_id === sourceId)
-  if (!link) return undefined
-  const assetId = id.endsWith(':original') ? link.original_asset_id : link.raster_asset_id
+  const task = (await getTask<UploadTask>(`${key}/upload/${sourceId}`)) || {}
+  // The source link expires after a day, so the recorded upload task is the second way back.
+  const assetId = link
+    ? id.endsWith(':original')
+      ? link.original_asset_id
+      : link.raster_asset_id
+    : id.endsWith(':original')
+      ? task.originalAssetId
+      : task.rasterAssetId
+  if (!assetId) return undefined
   const blob = await downloadPrivateAsset(projectId, assetId)
   await putBlob(key, id, blob)
   return blob
@@ -100,7 +108,7 @@ async function uploadSource(
   if (!image) throw new Error('Import this plan again to upload its original file.')
   // Vector sources keep their original bytes; the cached raster is what analysis reads.
   const vector = isPdfMime(source.mime) || isCadMime(source.mime)
-  const original = vector ? await getBlob(key, `${source.id}:original`) : image
+  const original = vector ? await originalDrawing(key, projectId, source.id, task) : image
   if (!original) throw new Error('The original vector drawing is missing. Import it again.')
   if (!task.originalAssetId) {
     task.originalUploadKey ||= crypto.randomUUID()
@@ -147,8 +155,18 @@ async function uploadSource(
     rasterAssetId: task.rasterAssetId,
     ...(source.page ? { page: source.page } : {}),
   })
+  // The cloud now holds the drawing, so the browser keeps no second copy of the whole file.
+  if (vector) await deleteBlob(key, `${source.id}:original`)
   report?.(task.savings || [])
   return task.rasterAssetId
+}
+
+/** The drawing bytes, from the browser cache or, once released, from the cloud that holds them. */
+async function originalDrawing(key: string, projectId: string, sourceId: string, task: UploadTask) {
+  const cached = await getBlob(key, `${sourceId}:original`)
+  if (cached) return cached
+  if (!task.originalAssetId) return undefined
+  return downloadPrivateAsset(projectId, task.originalAssetId)
 }
 export async function syncPrivateSources(key: string, projectId: string, sources: SourceDocument[]) {
   if (!sources.length) return

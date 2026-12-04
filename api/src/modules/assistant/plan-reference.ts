@@ -1,5 +1,6 @@
 import type { Database } from '../../db/connection'
 import type { ObjectStore } from '../../storage/objects'
+import { readStored } from '../../storage/objects'
 import { ApiError } from '../../security/errors'
 import { isCadMime } from '../../../../client/src/domain/sourceMime'
 
@@ -18,10 +19,10 @@ export async function planReference(db: Database, store: ObjectStore, projectId:
   if (drawing && !link.raster_asset_id)
     throw missing('This drawing has no converted image. Import it again before asking the assistant.')
   const [asset] =
-    await db`SELECT mime,object_key FROM assets WHERE id=${drawing ? link.raster_asset_id : link.original_asset_id}
+    await db`SELECT mime,object_url FROM assets WHERE id=${drawing ? link.raster_asset_id : link.original_asset_id}
       AND project_id=${projectId} AND state='ready'`
   if (!asset) throw missing('The attached plan is no longer available')
-  const bytes = await store.read(asset.object_key, maxReferenceBytes)
+  const bytes = await readStored(store, asset.object_url, maxReferenceBytes)
   return {
     mime: asset.mime,
     bytes,

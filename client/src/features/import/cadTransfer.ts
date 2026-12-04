@@ -5,18 +5,39 @@ import type { SourceUnits } from '../../domain/types'
 import { cadMimeFor, type CadFormat } from './cadFormat'
 
 export type CadStage = 'uploading' | 'converting' | 'downloading'
+/** Which statement the drawing's own scale rests on. */
+export type CadUnitsOrigin = 'header' | 'inferred' | 'annotated'
 export type CadConverted = {
   rasterAssetId: string
+  /** The vector reading of the drawing, when the conversion produced one. */
+  manifestAssetId: string | null
   width: number
   height: number
   units: SourceUnits
+  unitsOrigin: CadUnitsOrigin
   metresPerPixel: number | null
+  page: number
+  pages: number
   warnings: string[]
 }
 export type CadTicket =
-  { jobId: string } | { jobId: null; rasterAssetId: string; width: number; height: number }
+  | { jobId: string }
+  | {
+      jobId: null
+      rasterAssetId: string
+      manifestAssetId: string | null
+      width: number
+      height: number
+      units: SourceUnits
+      unitsOrigin: CadUnitsOrigin
+      metresPerPixel: number | null
+      page: number
+      pages: number
+    }
 
 const failureMessages: Record<string, string> = {
+  BINARY_DXF_UNSUPPORTED:
+    'This is an AutoCAD Binary DXF. Save the drawing as ASCII DXF or DWG and import it again.',
   DXF_PARSE_FAILED: 'The drawing could not be read. Re-export it from your CAD tool as ASCII DXF.',
   DXF_EMPTY: 'The drawing has no visible geometry to convert.',
   DXF_TOO_COMPLEX: 'The drawing has too many entities for one floor. Purge or simplify it and try again.',
@@ -36,8 +57,14 @@ export const uploadCadOriginal = (projectId: string, file: File, format: CadForm
     (uploaded) => uploaded.assetId,
   )
 
-export const startCadConversion = (projectId: string, sourceId: string, assetId: string) =>
-  api.request<CadTicket>(`/projects/${projectId}/cad/convert`, 'POST', { sourceId, assetId }, sourceId)
+/** A sheet may hold several plans; the page names the layout the converter must read. */
+export const startCadConversion = (projectId: string, sourceId: string, assetId: string, page = 1) =>
+  api.request<CadTicket>(
+    `/projects/${projectId}/cad/convert`,
+    'POST',
+    { sourceId, assetId, ...(page > 1 ? { page } : {}) },
+    sourceId,
+  )
 
 /** The worker runs a single attempt, so polling only waits for its terminal state. */
 export async function waitForCadConversion(

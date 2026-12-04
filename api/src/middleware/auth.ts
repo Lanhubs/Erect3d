@@ -9,6 +9,7 @@ import type { ApiEnv } from './types'
 export function originGuard(config: Config): MiddlewareHandler<ApiEnv> {
   const allowed = new Set(config.ALLOWED_ORIGINS.split(',').map((item) => item.trim()))
   return async (context, next) => {
+    if (context.req.path === '/api/v1/webhooks/bachs') return next()
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(context.req.method)
     const origin = context.req.header('Origin')
     if (mutating && (!origin || !allowed.has(origin)))

@@ -1,6 +1,7 @@
 import type { Database } from '../db/connection'
 import type { AnalysisJob } from '../contracts/analysis'
 import type { ObjectStore } from '../storage/objects'
+import { readStored } from '../storage/objects'
 import { bytesHash, sniff } from '../modules/assets/validation'
 import { ProviderFailure } from '../modules/ai/provider'
 import { prepareAiImage } from './ai-image'
@@ -15,9 +16,9 @@ export async function sourceDocument(
   if (!input.document) return undefined
   const reference = input.document
   const [asset] =
-    await db`SELECT object_key,sha256 FROM assets WHERE id=${reference.assetId} AND project_id=${projectId} AND state='ready' AND mime='application/pdf' AND kind='source'`
+    await db`SELECT object_url,sha256 FROM assets WHERE id=${reference.assetId} AND project_id=${projectId} AND state='ready' AND mime='application/pdf' AND kind='source'`
   if (!asset || asset.sha256 !== reference.sha256) throw new ProviderFailure('SOURCE_DOCUMENT_CHANGED', false)
-  const bytes = await store.read(asset.object_key, 50 * 1024 * 1024)
+  const bytes = await readStored(store, asset.object_url, 50 * 1024 * 1024)
   if (bytesHash(bytes) !== reference.sha256 || sniff(bytes) !== 'application/pdf')
     throw new ProviderFailure('SOURCE_HASH_MISMATCH', false)
   return { bytes, mime: 'application/pdf' as const, page: reference.page }

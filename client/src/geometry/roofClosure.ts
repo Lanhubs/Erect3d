@@ -1,5 +1,6 @@
 import type { Point } from '../domain/types'
 import type { RoofFace, Vertex } from './roof'
+import { ROOF_THICKNESS } from './roofSeat'
 
 function heightOnTriangle(point: Point, a: Vertex, b: Vertex, c: Vertex) {
   const determinant = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2])
@@ -21,13 +22,18 @@ export function roofHeightAt(faces: RoofFace[], point: Point) {
 }
 // Close the vertical gap at the real wall line, including re-entrant and courtyard edges.
 // Split at surface seams so the top edge follows the chosen roof exactly.
-export function roofClosurePanels(rings: Point[][], faces: RoofFace[], wallTop: number): RoofFace[] {
+export function roofClosurePanels(
+  rings: Point[][],
+  faces: RoofFace[],
+  wallTop: number,
+  closed = true,
+): RoofFace[] {
   const triangles = faces.flatMap((face) =>
     Array.from({ length: face.length - 2 }, (_, i) => [face[0], face[i + 1], face[i + 2]]),
   )
   const panels: RoofFace[] = []
   for (const ring of rings)
-    for (let index = 0; index < ring.length; index++) {
+    for (let index = 0; index < (closed ? ring.length : Math.max(0, ring.length - 1)); index++) {
       const a = ring[index],
         b = ring[(index + 1) % ring.length],
         dx = b.x - a.x,
@@ -55,11 +61,11 @@ export function roofClosurePanels(rings: Point[][], faces: RoofFace[], wallTop: 
         if (!triangle) continue
         const highP = Math.max(
           wallTop,
-          heightOnTriangle(p, ...(triangle as [Vertex, Vertex, Vertex]))!.height - 0.04,
+          heightOnTriangle(p, ...(triangle as [Vertex, Vertex, Vertex]))!.height - ROOF_THICKNESS,
         )
         const highQ = Math.max(
           wallTop,
-          heightOnTriangle(q, ...(triangle as [Vertex, Vertex, Vertex]))!.height - 0.04,
+          heightOnTriangle(q, ...(triangle as [Vertex, Vertex, Vertex]))!.height - ROOF_THICKNESS,
         )
         if (Math.max(highP, highQ) - wallTop < 0.005) continue
         panels.push([

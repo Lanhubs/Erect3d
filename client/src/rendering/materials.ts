@@ -27,6 +27,19 @@ export const materialRoughness: Record<MaterialKey, number> = {
   laminate: 0.5,
 }
 
+/** Darkens a surface colour for the recesses that never catch the light. */
+export const shadeColor = (color: string, factor: number) => {
+  const hex = color.replace('#', '')
+  if (hex.length !== 6) return color
+  const value = Number.parseInt(hex, 16)
+  if (!Number.isFinite(value)) return color
+  const channel = (shift: number) =>
+    Math.max(0, Math.min(255, Math.round(((value >> shift) & 0xff) * factor)))
+  return `#${[channel(16), channel(8), channel(0)]
+    .map((part) => part.toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
 export const façadePalette = {
   plaster: '#d9d6cd',
   concrete: '#b7b6af',

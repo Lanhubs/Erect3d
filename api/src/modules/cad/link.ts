@@ -10,6 +10,8 @@ export type CadLink = {
   rasterAssetId: string
   width: number
   height: number
+  /** The plan this raster shows, when the sheet holds more than one. */
+  page: number
 }
 
 /** The worker owns this row until the client saves a document that names the source. */
@@ -28,7 +30,7 @@ export async function linkConvertedSource(tx: Database, job: Job, link: CadLink)
   if (existing && existing.original_asset_id !== link.originalAssetId)
     throw new ApiError(409, 'ALREADY_LINKED', 'That source identifier already belongs to another drawing')
   await tx`INSERT INTO source_plans(project_id,source_id,original_asset_id,raster_asset_id,page,width,height)
-    VALUES (${job.project_id},${link.sourceId},${link.originalAssetId},${link.rasterAssetId},NULL,${link.width},${link.height})
+    VALUES (${job.project_id},${link.sourceId},${link.originalAssetId},${link.rasterAssetId},${link.page},${link.width},${link.height})
     ON CONFLICT(project_id,source_id) DO UPDATE
-    SET raster_asset_id=EXCLUDED.raster_asset_id,width=EXCLUDED.width,height=EXCLUDED.height`
+    SET raster_asset_id=EXCLUDED.raster_asset_id,page=EXCLUDED.page,width=EXCLUDED.width,height=EXCLUDED.height`
 }

@@ -158,7 +158,7 @@ export function DoorMesh({
         ))
       )}
       <mesh position={[0, 0.01, 0]} castShadow receiveShadow>
-        <boxGeometry args={[width, 0.02, wall.thickness + 0.02]} />
+        <boxGeometry args={[Math.max(0.05, width - 0.12), 0.02, wall.thickness + 0.02]} />
         <SharedStandardMaterial color="#777770" metalness={0.12} roughness={0.72} />
       </mesh>
       {selected && !open && (

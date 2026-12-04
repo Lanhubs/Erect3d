@@ -4,6 +4,7 @@ import { signedPlanArea, simplifyPlanPolygon } from './roomTopology'
 import { containsPoint } from './polygons'
 import { subtractRoofTriangle } from './roofCutouts'
 import { clipRoofEdges } from './roofEdges'
+import { roofBoundaryEdges } from './roofBoundary'
 
 const side = (a: Point, b: Point, p: Point) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)
 export function footprintTriangles(input: Point[]): Point[][] {
@@ -68,7 +69,7 @@ function clipFace(face: Vertex[], triangle: Point[]) {
 }
 
 export function clipRoofLayout(layout: RoofLayout, footprint: Point[], voids: Point[][] = []): RoofLayout {
-  if (footprint.length < 3) return { faces: [], eaves: [], ridge: [], gables: [] }
+  if (footprint.length < 3) return { faces: [], eaves: [], barge: [], ridge: [], gables: [] }
   let faces: Vertex[][] = []
   for (const triangle of footprintTriangles(footprint))
     for (const face of layout.faces) {
@@ -104,10 +105,14 @@ export function clipRoofLayout(layout: RoofLayout, footprint: Point[], voids: Po
       })
     )
   }
+  const boundary = roofBoundaryEdges(faces)
   return {
     faces,
     gables: layout.gables.filter((face) => face.every(inside)),
-    eaves: clipRoofEdges(layout.eaves, footprint, voids),
+    eaves: boundary.filter(([a, b]) => Math.abs(a[1] - b[1]) < 1e-7),
+    barge: boundary.filter(([a, b]) => Math.abs(a[1] - b[1]) >= 1e-7),
     ridge: clipRoofEdges(layout.ridge, footprint, voids),
+    hips: clipRoofEdges(layout.hips ?? [], footprint, voids),
+    valleys: clipRoofEdges(layout.valleys ?? [], footprint, voids),
   }
 }

@@ -91,15 +91,15 @@ async function setup(pdf = false) {
   await createProject(h.app, owner, project)
   const key = `private/${project.id}/${assetId}`
   await store.write(key, bytes)
-  await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-    VALUES (${assetId},${project.id},${owner.id},${key},'Generated plan','image/png',${bytes.length},${pdf ? 'raster' : 'source'},'ready',${bytesHash(bytes)},${{ width: 1000, height: 800, orientation: 1 }}::jsonb)`
+  await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+    VALUES (${assetId},${project.id},${owner.id},${store.objectUrl(key)},'Generated plan','image/png',${bytes.length},${pdf ? 'raster' : 'source'},'ready',${bytesHash(bytes)},${{ width: 1000, height: 800, orientation: 1 }}::jsonb)`
   const pdfBytes = new TextEncoder().encode('%PDF-1.4\nSynthetic PDF fixture; fake provider only\n%%EOF'),
     originalId = crypto.randomUUID()
   if (pdf) {
     const originalKey = `private/${project.id}/${originalId}`
     await store.write(originalKey, pdfBytes)
-    await h.db`INSERT INTO assets(id,project_id,actor_id,object_key,name,mime,size,kind,state,sha256,metadata)
-      VALUES (${originalId},${project.id},${owner.id},${originalKey},'Generated PDF','application/pdf',${pdfBytes.length},'source','ready',${bytesHash(pdfBytes)},${{ signatureValidated: true }}::jsonb)`
+    await h.db`INSERT INTO assets(id,project_id,actor_id,object_url,name,mime,size,kind,state,sha256,metadata)
+      VALUES (${originalId},${project.id},${owner.id},${store.objectUrl(originalKey)},'Generated PDF','application/pdf',${pdfBytes.length},'source','ready',${bytesHash(pdfBytes)},${{ signatureValidated: true }}::jsonb)`
     expect(
       (
         await request(h.app, owner, `/projects/${project.id}/sources/${sourceId}`, 'PUT', {

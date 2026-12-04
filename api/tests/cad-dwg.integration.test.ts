@@ -74,9 +74,11 @@ test('an operator converter turns the same DWG into the raster the analysis expe
     const [link] =
       await h.db`SELECT original_asset_id,raster_asset_id FROM source_plans WHERE project_id=${projectId} AND source_id=${sourceId}`
     expect(link.original_asset_id).toBe(dwgAssetId)
-    const [raster] = await h.db`SELECT mime,object_key FROM assets WHERE id=${link.raster_asset_id}`
+    const [raster] = await h.db`SELECT mime,object_url FROM assets WHERE id=${link.raster_asset_id}`
     expect(raster.mime).toBe('image/png')
-    expect((await sharp(await store.read(raster.object_key, 10_000_000)).metadata()).width).toBe(3000)
+    expect(
+      (await sharp(await store.read(store.keyFromUrl(raster.object_url), 10_000_000)).metadata()).width,
+    ).toBe(3000)
   } finally {
     await converter.dispose()
   }

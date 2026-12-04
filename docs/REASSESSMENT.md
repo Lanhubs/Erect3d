@@ -418,3 +418,49 @@ tree does not make a measurement comparable.
 No tag, release, deployment or resubmission was performed in this pass. The work was pushed to
 `master` at the owner's request, which is what exposed the toolchain-vs-floor defect above.
 A rescore or funding decision belongs to the external reviewer.
+
+## The matrix re-run after the CAD work (12 November 2026)
+
+The work that added DWG/DXF interpretation, vector-native reading and realistic 3D changed the
+API and the client, so the matrix was run again rather than assumed. Everything below was executed
+on this machine with Bun 1.4.4 and a native PostgreSQL 17 on `127.0.0.1:55432` (data directory
+`C:\tmp\pgdata55432`, role `erect_dev`, database `erect_api_test`). The developer's cluster on
+`127.0.0.1:5432` was not contacted.
+
+| Command                        | Result                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `bun run lint`                 | 150 warnings, 0 errors across 937 files — the recorded baseline                                 |
+| `bun run format:check`         | 1025 files checked, 0 needing formatting                                                        |
+| `bun run typecheck`            | Client, API and film clean; API guard 381 files maximum 378, client guard 451 files maximum 488 |
+| `bun run test` (API, database) | 417 pass, 1 skip, 0 fail — 418 tests across 105 files                                           |
+| `bun run test` (client)        | 333 pass, 0 fail across 78 files                                                                |
+| `bun run test` (film)          | 2 pass, 0 fail                                                                                  |
+| `bun run test:repository`      | 24 pass, 0 fail                                                                                 |
+| `bun run coverage`             | client 60.53/75.87, api 88.23/88.85, motion-video 84.16/96.87 — above the 1.4.4 floors          |
+| `bun run check:startup`        | "Real API startup, readiness, health and authentication boundary passed"                        |
+
+The one skipped test is the Redis suite, which is skipped unless `TEST_REDIS_URL` is set. The
+coverage floors were measured by the same Bun release that CI uses, so the comparison is a like
+for like rather than the instrument mismatch recorded above.
+
+**The startup check needed a local storage backend.** Readiness probes the configured object
+store, so it reaches whatever bucket the configuration names. With the R2 settings in this
+machine's `api/.env`, the probe failed with `DNSResolveFailed` — that endpoint does not resolve
+from this host — and the API exited before it became ready. Running the same check with
+`STORAGE_BACKEND=filesystem`, a `STORAGE_ROOT` and a signing key of at least 32 characters
+exercises the same API, the same readiness path and the same authentication boundary without
+leaving the machine, and it passes. The code was not changed to make this pass: the failure was
+in the environment's storage configuration, not in the startup path.
+
+### The DWG corpus, counted honestly
+
+The 141 real AutoCAD drawings that ship with LibreDWG were run through the production DWG path
+again, one process per drawing, each under a 60 second budget. Every one of them is converted
+with `dwg2dxf`; **none fails to convert**. 113 of them yield a drawing; the other 28 are refused
+with `DXF_EMPTY` because they carry no model-space geometry at all — they are AutoCAD
+entity-type test files (`ConstructionLine`, `Helix`, `Multiline`, `RAY`, `Cone`, `PolyLine2D`,
+`Underlay`) and one empty block file, not plans.
+
+An earlier count of this corpus called all 141 an import, because the scan counted a process that
+reported a refusal as a success. The scan now separates the three outcomes — imported, refused on
+its own content, and failed — and the figures above reflect the corrected count.

@@ -3,6 +3,7 @@ import { topLevel, wallEnvelope } from '../../domain/levels'
 import { splitRoofFootprint } from '../../geometry/roofSections'
 import { useProject } from '../../state/project'
 import { rebuildImportedRoof, setBuildingRoof } from '../../domain/roofDesign'
+import { FasciaControls } from './FasciaControls'
 
 const materialColors: Record<Roof['material'], string> = {
   concrete: '#b8bbb8',
@@ -187,18 +188,7 @@ export function RoofControls({ level }: { level: Level }) {
             <option value="z">Along Z</option>
           </select>
         </label>
-        <label>
-          Fascia depth · m
-          <input
-            aria-label="Fascia depth"
-            type="number"
-            min="0"
-            max=".8"
-            step=".05"
-            value={roof.fasciaDepth ?? 0.18}
-            onChange={(event) => update({ fasciaDepth: Math.max(0, Number(event.target.value)) })}
-          />
-        </label>
+        <FasciaControls roof={roof} update={update} />
         <label>
           Roof elevation · m
           <input
@@ -368,19 +358,11 @@ export function RoofControls({ level }: { level: Level }) {
                   <option value="z">Along Z</option>
                 </select>
               </label>
-              <label className="inspector-field">
-                <span>Fascia · m</span>
-                <input
-                  type="number"
-                  min="0"
-                  max=".8"
-                  step=".05"
-                  value={section.roof.fasciaDepth ?? 0.18}
-                  onChange={(event) =>
-                    updateSectionRoof(section.id, { fasciaDepth: Math.max(0, Number(event.target.value)) })
-                  }
-                />
-              </label>
+              <FasciaControls
+                inspector
+                roof={section.roof}
+                update={(patch) => updateSectionRoof(section.id, patch)}
+              />
               <details className="roof-section-outline">
                 <summary>Footprint · {section.footprint.length} points</summary>
                 {section.footprint.map((point, index) => (

@@ -58,8 +58,8 @@ test('a DXF source uploads and converts once into a linkable upright raster', as
     dxfAssetId,
   ])
   expect(raster.metadata).toMatchObject({ source: 'cad', orientation: 1, units: 'mm' })
-  const [object] = await h.db`SELECT object_key FROM assets WHERE id=${drawn.rasterAssetId}`
-  const png = await store.read(object.object_key, 10_000_000)
+  const [object] = await h.db`SELECT object_url FROM assets WHERE id=${drawn.rasterAssetId}`
+  const png = await store.read(store.keyFromUrl(object.object_url), 10_000_000)
   expect((await sharp(Buffer.from(png)).metadata()).width).toBe(drawn.width)
   const objects = store.objects.size
   const repeated = await request(h.app, owner, `/projects/${plan.id}/cad/convert`, 'POST', {

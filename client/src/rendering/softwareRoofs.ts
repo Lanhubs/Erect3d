@@ -1,8 +1,6 @@
 import { defaultRoof, type Building, type Level } from '../domain/types'
 import { effectiveRoofSections, roofClosureRings } from '../domain/roofCoverage'
-import { roofLayout } from '../geometry/roof'
-import { clipRoofLayout } from '../geometry/roofFootprint'
-import { roofOverhang } from '../geometry/roofOverhang'
+import { footprintRoofLayout } from '../geometry/polyRoof'
 import { roofClosurePanels } from '../geometry/roofClosure'
 import type { SoftwareFace } from './softwareDetails'
 
@@ -25,8 +23,7 @@ export function softwareRoofs(level: Level, building?: Building): SoftwareFace[]
         maxZ: Math.max(...zs),
         top: section.topHeight || Math.max(2.7, ...level.walls.map((wall) => wall.height)),
       }
-      const full = roofLayout(bounds, section.roof),
-        clipped = clipRoofLayout(full, roofOverhang(section.footprint, section.roof.overhang), section.voids)
+      const clipped = footprintRoofLayout(section.footprint, section.roof, bounds.top, section.voids, bounds)
       const closures = roofClosurePanels(roofClosureRings(section, level), clipped.faces, bounds.top)
       const surface: SoftwareFace[] = clipped.faces.map((vertices, index) => ({
         key: `${section.id}:face:${index}`,

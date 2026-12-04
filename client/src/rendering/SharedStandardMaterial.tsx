@@ -6,8 +6,12 @@ type SurfaceProps = Pick<
   MeshStandardMaterialParameters,
   | 'color'
   | 'map'
+  | 'normalMap'
+  | 'normalScale'
+  | 'roughnessMap'
   | 'roughness'
   | 'metalness'
+  | 'envMapIntensity'
   | 'side'
   | 'polygonOffset'
   | 'polygonOffsetFactor'

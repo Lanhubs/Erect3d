@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Building, Level, Selection } from '../domain/types'
-import { atWall, wallBoundsPoints, wallSubpath } from '../geometry/math'
+import { atWall, wallBoundsPoints } from '../geometry/math'
 import { type Vertex } from '../geometry/roof'
-import { wallSolids } from '../geometry/walls'
+import { softwareWalls } from './softwareWalls'
 import { zoomEvent, type ZoomDetail } from '../app/useWorkspaceZoom'
 import { projectSoftware as project } from './softwareProjection'
 import { SoftwareElementHandles } from './SoftwareElementHandles'
@@ -64,51 +64,7 @@ export function SoftwarePreview({
       : level.autoSlab === false
         ? []
         : [{ key: 'slab', vertices: slab, fill: '#bcb9ad', depth: -1000 }]
-    for (const wall of level.walls) {
-      for (const [i, solid] of wallSolids(wall, level.doors, level.windows, level.passages || []).entries()) {
-        const high = sectionHeight === null ? solid.top : Math.min(solid.top, sectionHeight)
-        if (high <= solid.bottom) continue
-        const selected = selection?.kind === 'wall' && selection.id === wall.id
-        const path = wallSubpath(wall, solid.start, solid.end, 0.35)
-        for (let segment = 0; segment < path.length - 1; segment++) {
-          const a = path[segment],
-            b = path[segment + 1],
-            dx = b.x - a.x,
-            dz = b.z - a.z
-          const segmentLength = Math.hypot(dx, dz) || 1,
-            offsetX = ((-dz / segmentLength) * wall.thickness) / 2,
-            offsetZ = ((dx / segmentLength) * wall.thickness) / 2
-          const base: Vertex[] = [
-            [a.x + offsetX, solid.bottom, a.z + offsetZ],
-            [b.x + offsetX, solid.bottom, b.z + offsetZ],
-            [b.x + offsetX, high, b.z + offsetZ],
-            [a.x + offsetX, high, a.z + offsetZ],
-          ]
-          const cap: Vertex[] = [
-            [a.x + offsetX, high, a.z + offsetZ],
-            [b.x + offsetX, high, b.z + offsetZ],
-            [b.x - offsetX, high, b.z - offsetZ],
-            [a.x - offsetX, high, a.z - offsetZ],
-          ]
-          faces.push({
-            key: `${wall.id}-${i}-${segment}`,
-            vertices: base,
-            fill: selected ? '#c1a875' : wall.color || '#dedbd1',
-            stroke: '#8d8f88',
-            depth: depth(base),
-            select: { kind: 'wall', id: wall.id },
-          })
-          faces.push({
-            key: `${wall.id}-${i}-${segment}-cap`,
-            vertices: cap,
-            fill: selected ? '#ddc798' : '#f1efe8',
-            stroke: '#aaa99f',
-            depth: depth(cap) + 0.001,
-            select: { kind: 'wall', id: wall.id },
-          })
-        }
-      }
-    }
+    faces.push(...softwareWalls(level, selection, sectionHeight, depth))
     for (const door of level.doors) {
       const wall = level.walls.find((w) => w.id === door.wallId)
       if (!wall) continue

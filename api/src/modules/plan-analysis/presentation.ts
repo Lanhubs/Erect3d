@@ -1,6 +1,7 @@
 // Public contract: keep review data, never expose provider configuration or database internals.
+// The settings a request was made with are the client's own business; the response carries the
+// review, not the request.
 export function presentAnalysis(row: any, currentPromptVersion: number) {
-  const options = row.options || {}
   return {
     id: row.id,
     status: row.status,
@@ -11,11 +12,6 @@ export function presentAnalysis(row: any, currentPromptVersion: number) {
     completed_at: row.completed_at,
     model_revision: row.model_revision,
     isCurrent: row.prompt_version === currentPromptVersion,
-    options: Object.fromEntries(
-      ['engine', 'purpose', 'region', 'designMode', 'styleReferenceAssetId']
-        .filter((key) => options[key] !== undefined)
-        .map((key) => [key, options[key]]),
-    ),
     result: row.result
       ? {
           proposal: row.result.proposal,

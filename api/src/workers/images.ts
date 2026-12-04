@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Database } from '../db/connection'
 import type { Job } from '../jobs/queue'
 import type { ObjectStore } from '../storage/objects'
-import { requireStore } from '../storage/objects'
+import { requireStore, readStored } from '../storage/objects'
 import { id } from '../contracts/primitives'
 import { parse } from '../contracts/http'
 import { digest } from '../security/tokens'
@@ -15,7 +15,7 @@ export async function normalizeImage(db: Database, store: ObjectStore | undefine
   const [asset] =
     await db`SELECT * FROM assets WHERE id=${assetId} AND project_id=${job.project_id} AND state='ready'`
   requireValue(asset)
-  const bytes = await storage.read(asset.object_key, 209715200)
+  const bytes = await readStored(storage, asset.object_url, 209715200)
   const image = sharp(bytes, { limitInputPixels: 100_000_000 }).rotate()
   const metadata = await image.metadata()
   const reuse = (metadata.orientation || 1) === 1
@@ -57,22 +57,22 @@ export async function purgeAsset(db: Database, store: ObjectStore | undefined, j
   const input = parse(
     z
       .object({
-        key: z
+        objectUrl: z
           .string()
           .min(1)
           .max(1024)
-          .regex(/^(private|staging)\//),
+          .regex(/^(local:\/\/|https:\/\/)/),
         pendingAssetId: id.optional(),
       })
       .strict(),
     job.payload,
   )
-  if (
-    !input.key.startsWith(`private/${job.project_id}/`) &&
-    !input.key.startsWith(`staging/${job.project_id}/`)
-  )
+  const storage = requireStore(store)
+  const key = storage.keyFromUrl(input.objectUrl)
+  if (!/^(private|staging)\//.test(key)) throw new Error('Invalid object key')
+  if (!key.startsWith(`private/${job.project_id}/`) && !key.startsWith(`staging/${job.project_id}/`))
     throw new Error('Invalid object ownership')
-  await requireStore(store).delete(input.key)
+  await storage.delete(key)
   if (input.pendingAssetId)
     await db`UPDATE assets SET state='rejected' WHERE id=${input.pendingAssetId} AND state='pending'`
   return { deleted: true }

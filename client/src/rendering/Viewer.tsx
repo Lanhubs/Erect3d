@@ -128,11 +128,6 @@ function ViewerComponent({
         walk={walk}
       />
       {walk.error && <div className="inline-error">{walk.error}</div>}
-      {interactions.sceneIssues && (
-        <div className="inline-error" role="alert">
-          {interactions.sceneIssues}
-        </div>
-      )}
       <div className="canvas-wrap">
         <ViewerCanvas
           benchmark={benchmark}

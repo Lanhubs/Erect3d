@@ -9,7 +9,7 @@ import type { ApiEnv } from './middleware/types'
 import { observe } from './middleware/observability'
 import { originGuard } from './middleware/auth'
 import { traffic } from './middleware/traffic'
-import { ApiError } from './security/errors'
+import { ApiError, classifyUnexpectedError } from './security/errors'
 import { log } from './logging'
 import { mountIncidentReporting } from './monitoring'
 import { report } from './middleware/telemetry'
@@ -67,18 +67,22 @@ export function createApp(services: Services) {
     try {
       await services.readiness.check()
       const cad = await cadCapabilities(config)
-      return context.json({
-        status: 'ready',
-        capabilities: {
-          privateAssets: !!store,
-          cloudAnalysis: !!services.provider,
-          assistant: !!services.editingProvider,
-          realtime: true,
-          cadImport: !!store,
-          dwgImport: !!store && cad.dwgImport,
-          dwgExport: !!store && cad.dwgExport,
-        },
-      })
+      const schema = await services.readiness.schema()
+      const capabilities = {
+        privateAssets: !!store,
+        cloudAnalysis: !!services.provider,
+        assistant: !!services.editingProvider,
+        buildGuideAi: !!services.guideProvider,
+        realtime: true,
+        cadImport: !!store,
+        dwgImport: !!store && cad.dwgImport,
+        dwgExport: !!store && cad.dwgExport,
+      }
+      // A database behind the code cannot serve the writes it describes, so a production instance
+      // leaves the rotation until the migrations are applied.
+      if ((schema.pending.length || schema.changed.length) && config.NODE_ENV === 'production')
+        return context.json({ status: 'degraded', schema, capabilities }, 503)
+      return context.json({ status: 'ready', schema, capabilities })
     } catch {
       return context.json({ status: 'unavailable' }, 503)
     }
@@ -92,10 +96,13 @@ export function createApp(services: Services) {
       known = error instanceof ApiError
     const duplicate = 'code' in error && error.code === '23505'
     const status = known ? error.status : duplicate ? 409 : 500
-    log('http.error', { requestId, code: known ? error.code : duplicate ? 'CONFLICT' : 'INTERNAL_ERROR' })
+    // The log classifies the failure; the client keeps its generic code, so no driver detail,
+    // statement or connection string ever reaches the response.
+    const code = known ? error.code : duplicate ? 'CONFLICT' : classifyUnexpectedError(error)
+    log('http.error', { requestId, code, ...(known ? {} : { error }) })
     report(metrics.sink, 'error', {
       requestId,
-      code: known ? error.code : duplicate ? 'CONFLICT' : 'INTERNAL_ERROR',
+      code,
       status,
     })
     return context.json(

@@ -2,8 +2,10 @@ import { useEffect, useMemo } from 'react'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute } from 'three'
 import type { Roof } from '../domain/types'
 import type { Vertex } from '../geometry/roof'
-import { roofTexture } from './roofTextures'
+import { roofSurfaceProperties } from './roofTextures'
 import { roofSurfaceGeometry, roofSoffitGeometry } from '../geometry/roofSurfaceGeometry'
+import { ROOF_THICKNESS } from '../geometry/roofSeat'
+import { useGraphicsSettings } from './GraphicsRuntime'
 export function Surface({
   vertices,
   roof,
@@ -13,15 +15,17 @@ export function Surface({
   roof: Roof
   gable?: boolean
 }) {
+  const { tier } = useGraphicsSettings()
+  const surfaceProps = useMemo(() => roofSurfaceProperties(roof.material), [roof.material])
   const geometry = useMemo(() => roofSurfaceGeometry([vertices], !gable), [vertices, gable])
-  const soffit = useMemo(() => roofSoffitGeometry(geometry, 0.09), [geometry])
+  const soffit = useMemo(() => roofSoffitGeometry(geometry, ROOF_THICKNESS), [geometry])
   const sides = useMemo(() => {
     const positions: number[] = []
     for (let index = 0; index < vertices.length; index++) {
       const a = vertices[index],
         b = vertices[(index + 1) % vertices.length]
-      const belowA: Vertex = [a[0], a[1] - 0.09, a[2]],
-        belowB: Vertex = [b[0], b[1] - 0.09, b[2]]
+      const belowA: Vertex = [a[0], a[1] - ROOF_THICKNESS, a[2]],
+        belowB: Vertex = [b[0], b[1] - ROOF_THICKNESS, b[2]]
       positions.push(...a, ...b, ...belowB, ...a, ...belowB, ...belowA)
     }
     const shape = new BufferGeometry()
@@ -50,22 +54,13 @@ export function Surface({
           />
         ) : (
           <meshStandardMaterial
-            map={roofTexture(roof.material)}
+            map={surfaceProps.map}
+            normalMap={tier === 'performance' ? undefined : surfaceProps.normalMap}
+            normalScale={tier === 'performance' ? undefined : surfaceProps.normalScale}
+            roughnessMap={tier === 'performance' ? undefined : surfaceProps.roughnessMap}
             color={roof.color}
-            metalness={
-              ['standing-seam', 'long-span-metal', 'corrugated', 'stone-coated-metal'].includes(roof.material)
-                ? 0.28
-                : 0.03
-            }
-            roughness={
-              roof.material === 'membrane'
-                ? 0.78
-                : roof.material === 'standing-seam'
-                  ? 0.4
-                  : roof.material === 'corrugated' || roof.material === 'long-span-metal'
-                    ? 0.56
-                    : 0.84
-            }
+            metalness={surfaceProps.metalness}
+            roughness={surfaceProps.roughness}
             shadowSide={DoubleSide}
           />
         )}

@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 import type { Level, Selection, WindowUnit, Wall } from '../domain/types'
 import { wallSolids, wallRects } from '../geometry/walls'
-import { atWall, wallTangentAngle } from '../geometry/math'
+import { windowAssembly } from '../geometry/windowAssembly'
 import { EntityInstances, spatialBatches } from './EntityInstances'
 type Part = {
   center: [number, number, number]
   size: [number, number, number]
   rotation: number
-  selection: NonNullable<Selection>
+  selection?: NonNullable<Selection>
 }
 export function batchedFacadeIds(level: Level, generatedIds: ReadonlySet<string>, selection: Selection) {
   return new Set(
@@ -24,38 +24,7 @@ export function batchedFacadeIds(level: Level, generatedIds: ReadonlySet<string>
       .map((wall) => wall.id),
   )
 }
-function windowParts(wall: Wall, window: WindowUnit) {
-  const glass: Part[] = [],
-    frames: Part[] = [],
-    selection = { kind: 'window' as const, id: window.id }
-  const point = atWall(wall, window.offset + window.width / 2),
-    angle = -wallTangentAngle(wall, window.offset + window.width / 2)
-  const add = (x: number, y: number, w: number, h: number, d: number) => ({
-    center: [point.x + x * Math.cos(angle), y, point.z - x * Math.sin(angle)] as [number, number, number],
-    size: [w, h, d] as [number, number, number],
-    rotation: angle,
-    selection,
-  })
-  glass.push(add(0, window.sill + window.height / 2, window.width - 0.1, window.height - 0.1, 0.04))
-  for (const side of [-1, 1])
-    frames.push(add((side * window.width) / 2, window.sill + window.height / 2, 0.06, window.height, 0.1))
-  const horizontal = Math.max(1, Math.ceil(window.height / 1.8))
-  for (let index = 0; index <= horizontal; index++)
-    frames.push(add(0, window.sill + (window.height * index) / horizontal, window.width, 0.065, 0.1))
-  const vertical = Math.max(1, Math.ceil(window.width / 1.5))
-  for (let index = 1; index < vertical; index++)
-    frames.push(
-      add(
-        -window.width / 2 + (window.width * index) / vertical,
-        window.sill + window.height / 2,
-        0.045,
-        window.height,
-        0.09,
-      ),
-    )
-  return { glass, frames }
-}
-type WallParts = { windows: WindowUnit[]; concrete: Part[]; glass: Part[]; frames: Part[] }
+type WallParts = { windows: WindowUnit[]; concrete: Part[]; glass: Part[]; frames: Part[]; sills: Part[] }
 const wallCache = new WeakMap<Wall, WallParts>()
 export function facadeWallParts(wall: Wall, windows: WindowUnit[]): WallParts {
   const previous = wallCache.get(wall)
@@ -67,7 +36,8 @@ export function facadeWallParts(wall: Wall, windows: WindowUnit[]): WallParts {
     return previous
   const concrete: Part[] = [],
     glass: Part[] = [],
-    frames: Part[] = []
+    frames: Part[] = [],
+    sills: Part[] = []
   for (const solid of wallSolids(wall, [], windows, []))
     for (const rect of wallRects(wall, solid)) {
       concrete.push({ ...rect, selection: { kind: 'wall', id: wall.id } })
@@ -80,11 +50,12 @@ export function facadeWallParts(wall: Wall, windows: WindowUnit[]): WallParts {
         })
     }
   for (const window of windows) {
-    const rows = windowParts(wall, window)
-    glass.push(...rows.glass)
-    frames.push(...rows.frames)
+    const assembly = windowAssembly(wall, window)
+    glass.push(...assembly.glass)
+    frames.push(...assembly.frame, ...assembly.hardware)
+    sills.push(...assembly.sill)
   }
-  const result = { windows, concrete, glass, frames }
+  const result = { windows, concrete, glass, frames, sills }
   wallCache.set(wall, result)
   return result
 }
@@ -102,7 +73,8 @@ export function ArchitectureFacade({
   const parts = useMemo(() => {
     const concrete = new Map<string, Part[]>(),
       glass: Part[] = [],
-      frames: Part[] = []
+      frames: Part[] = [],
+      sills: Part[] = []
     for (const wall of level.walls.filter((item) => ids.has(item.id))) {
       const windows = level.windows.filter((window) => window.wallId === wall.id)
       const rows = facadeWallParts(wall, windows),
@@ -112,8 +84,9 @@ export function ArchitectureFacade({
       concrete.set(tone, parts)
       glass.push(...rows.glass)
       frames.push(...rows.frames)
+      sills.push(...rows.sills)
     }
-    return { concrete, glass, frames }
+    return { concrete, glass, frames, sills }
   }, [level, ids, color])
   return (
     <group name="instanced-editable-architectural-facade">
@@ -122,6 +95,15 @@ export function ArchitectureFacade({
           <EntityInstances key={`${tone}:${zone}`} parts={batch} color={tone} select={select} />
         )),
       )}
+      {[...spatialBatches(parts.sills)].map(([zone, batch]) => (
+        <EntityInstances
+          key={`sill:${zone}`}
+          parts={batch}
+          color="#c1beb4"
+          material="stone"
+          select={select}
+        />
+      ))}
       {[...spatialBatches(parts.frames)].map(([zone, batch]) => (
         <EntityInstances
           key={`frame:${zone}`}

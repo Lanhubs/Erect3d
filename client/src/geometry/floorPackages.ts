@@ -11,6 +11,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import type { Level } from '../domain/types'
 import { wallSolids, wallRects } from './walls'
 import { atWall, wallTangentAngle } from './math'
+import { resolveWallJunctions, wallPrismGeometry, wallPrismPieces } from './junctions'
 export type FloorPackage = { slot: string; color: string; geometry: BufferGeometry }
 export function floorPackages(level: Level): FloorPackage[] {
   const groups = new Map<string, { slot: string; color: string; geometries: BufferGeometry[] }>()
@@ -33,10 +34,16 @@ export function floorPackages(level: Level): FloorPackage[] {
     g.applyMatrix4(m)
     add(slot, color, g)
   }
+  const joins = resolveWallJunctions(level.walls)
   for (const wall of level.walls) {
-    for (const solid of wallSolids(wall, level.doors, level.windows, level.passages))
-      for (const rect of wallRects(wall, solid))
-        box('solid', wall.color || '#c7c5bc', rect.center, rect.size, rect.rotation)
+    const solids = wallSolids(wall, level.doors, level.windows, level.passages)
+    if (!wall.curve)
+      for (const piece of wallPrismPieces(wall, solids, joins.get(wall.id), false))
+        if (piece.kind === 'full') add('solid', wall.color || '#c7c5bc', wallPrismGeometry(wall, piece))
+    if (wall.curve)
+      for (const solid of solids)
+        for (const rect of wallRects(wall, solid))
+          box('solid', wall.color || '#c7c5bc', rect.center, rect.size, rect.rotation)
     for (const window of level.windows.filter((w) => w.wallId === wall.id)) {
       const p = atWall(wall, window.offset + window.width / 2),
         yaw = -wallTangentAngle(wall, window.offset + window.width / 2)
