@@ -156,10 +156,6 @@ export function CloudWorkspace({
               resetRequest()
               setTools((value) => !value)
             }}
-            showDetails={() => {
-              setToolsTab('source')
-              setTools(true)
-            }}
           />
         }
         onBackendAnalysis={() => {

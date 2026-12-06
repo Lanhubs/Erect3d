@@ -1,5 +1,11 @@
-feat: update Qwen API URL to token-plan.maas.qwencloudapi.com and add API key
+fix: remove ReconstructionProgress popover from WorkspaceDock
 
-- Updated all Qwen providers to use https://token-plan.maas.qwencloudapi.com/compatible-mode/v1
-- Added DASHSCOPE_API_KEY to .env.example
-- Fixed build-guide/qwen.ts to import qwenFetch
+User clicked 'Reconstruct in 3D' and saw unwanted progress popover with steps (Upload, Reconstruct, 3D model). They want reconstruction to happen silently without this UI.
+
+Changes:
+- Removed ReconstructionProgress component from WorkspaceDock
+- Removed unused showDetails prop and callback
+- Removed reconstructionContext import
+- Cleaned up CloudWorkspace.tsx showDetails callback
+
+The reconstruction now happens silently in background when user clicks 'Reconstruct in 3D'.

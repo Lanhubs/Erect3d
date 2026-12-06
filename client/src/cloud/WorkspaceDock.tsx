@@ -3,9 +3,7 @@ import { FiCheckCircle, FiCloud, FiAlertCircle, FiSliders, FiWifiOff } from 'rea
 import type { CloudSession } from './useCloudProject'
 import { downloadDocument } from './changes'
 import { useProject } from '../state/project'
-import { ReconstructionProgress } from './ReconstructionProgress'
 import { activeLevel } from '../domain/types'
-import { reconstructionContext } from './reconstructionContext'
 import './workspaceDock.css'
 const labels = {
   saved: 'Synced',
@@ -24,7 +22,6 @@ type Props = {
   reviewConflict: () => void
   toolsOpen: boolean
   toggleTools: () => void
-  showDetails: () => void
 }
 export function WorkspaceDock({
   session,
@@ -34,7 +31,6 @@ export function WorkspaceDock({
   reviewConflict,
   toolsOpen,
   toggleTools,
-  showDetails,
 }: Props) {
   const menu = useRef<HTMLDetailsElement>(null),
     record = session.record!
@@ -78,9 +74,6 @@ export function WorkspaceDock({
   }
   return (
     <div className="cloud-dock" aria-label="Project status and actions">
-      {project && (
-        <ReconstructionProgress context={reconstructionContext(project, levelId)} details={showDetails} />
-      )}
       <details ref={menu} className="cloud-session-menu">
         <summary
           className={`cloud-sync-trigger${warning ? ' needs-attention' : ''}`}
