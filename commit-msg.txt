@@ -1,11 +1,11 @@
-fix: remove ReconstructionProgress popover from WorkspaceDock
+fix: remove ReconstructionProgress popover - reconstruction now silent
 
-User clicked 'Reconstruct in 3D' and saw unwanted progress popover with steps (Upload, Reconstruct, 3D model). They want reconstruction to happen silently without this UI.
+Removed the unwanted progress popover (Upload/Reconstruct/3D model steps) that appeared when clicking 'Reconstruct in 3D'. The reconstruction now happens silently in background.
 
 Changes:
 - Removed ReconstructionProgress component from WorkspaceDock
-- Removed unused showDetails prop and callback
+- Removed showDetails callback from CloudWorkspace/WorkspaceDock
 - Removed reconstructionContext import
 - Cleaned up CloudWorkspace.tsx showDetails callback
 
-The reconstruction now happens silently in background when user clicks 'Reconstruct in 3D'.
+The reconstruction still runs when clicking 'Reconstruct in 3D' - it just no longer shows the progress popover.

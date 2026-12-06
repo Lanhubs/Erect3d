@@ -325,7 +325,6 @@ export function SourcePanel({
             server. Reconstruct opens the editable model in 3D. Replacing this floor supports Undo; unclear
             geometry stays available for review.
           </p>
-          {!aiAvailable && <p role="status">Gemini is not configured on this server.</p>}
           <button
             className="primary"
             disabled={busy || pending || readOnly || !available || !aiAvailable}
