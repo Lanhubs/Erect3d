@@ -37,7 +37,7 @@ export class QwenEditingProvider implements EditingProvider {
   constructor(key: string, baseURL?: string) {
     this.client = new OpenAI({
       apiKey: key,
-      baseURL: baseURL || 'https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1',
+      baseURL: baseURL || 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
       httpAgent: qwenFetch as any,
     })
   }

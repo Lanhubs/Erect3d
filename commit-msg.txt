@@ -1,21 +1,5 @@
-feat: switch AI provider from Gemini to Qwen 3.8 Max (DashScope)
+feat: update Qwen API URL to token-plan.maas.qwencloudapi.com and add API key
 
-Core changes:
-- Replace @google/genai with openai npm package
-- New QwenProvider for plan analysis (api/src/modules/ai/qwen.ts)
-- New QwenEditingProvider for assistant editing (api/src/modules/assistant/qwen.ts)
-- New QwenGuideProvider for build guide (api/src/modules/build-guide/qwen.ts)
-- Custom qwenFetch with enable_thinking parameter injection (api/src/modules/ai/qwen-fetch.ts)
-- Updated env vars: GEMINI_* -> DASHSCOPE_API_KEY, QWEN_MODEL_*
-- Updated config/env.ts, services.ts, validate.ts, db/connection.ts
-- Updated assistant/provider.ts, tools.ts to use OpenAI ChatCompletionTool types
-- Updated plan-analysis, build-guide, analyze workers to use Qwen models
-- Custom fetcher (qwenFetch) injects enable_thinking for Qwen models
-- Removed extra_body/extra_query hacks, using custom fetcher instead
-- Fixed signal passing (as option, not request body)
-- AI_TIMEOUT_MS default increased to 300000ms (5 min)
-
-Known issues (follow-up needed):
-- run.ts uses old Google GenAI format (parts/functionCall) - needs rewrite to OpenAI format
-- Test files use old Google GenAI format - need updates
-- AI_TIMEOUT_MS increased to 5 min for complex reconstructions
+- Updated all Qwen providers to use https://token-plan.maas.qwencloudapi.com/compatible-mode/v1
+- Added DASHSCOPE_API_KEY to .env.example
+- Fixed build-guide/qwen.ts to import qwenFetch

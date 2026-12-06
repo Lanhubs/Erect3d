@@ -1,4 +1,4 @@
-import { providerFetch } from '../ai/fetch'
+import { qwenFetch } from '../ai/qwen-fetch'
 import { classifyFailure } from '../ai/provider'
 import { OpenAI } from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
@@ -12,11 +12,11 @@ export interface GuideProvider {
 export class QwenGuideProvider implements GuideProvider {
   private client: OpenAI
 
-  constructor(key: string, baseURL?: string, fetcher: typeof providerFetch = providerFetch) {
+  constructor(key: string, baseURL?: string) {
     this.client = new OpenAI({
       apiKey: key,
-      baseURL: baseURL || 'https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1',
-      httpAgent: fetcher as any,
+      baseURL: baseURL || 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
+      httpAgent: qwenFetch as any,
     })
   }
 
