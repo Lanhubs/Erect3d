@@ -174,7 +174,7 @@ export async function analyze(
       'furniture-fixtures',
     ]
     const model = fastPasses.some((fp) => pass.startsWith(fp))
-      ? config.GEMINI_MODEL_FAST
+      ? config.QWEN_MODEL_FAST
       : analysis.model
     await analysisProgress(db, job, pass, stages, proposals.map((_, index) => stages[index]).filter(Boolean))
     const callId = await db.begin(async (tx) => {

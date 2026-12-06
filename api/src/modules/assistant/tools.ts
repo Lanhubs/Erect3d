@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { FunctionDeclaration } from '@google/genai'
+import type { ChatCompletionTool } from 'openai/resources/chat/completions'
 import { id } from '../../contracts/primitives'
 import { editCommand, elementKinds } from '../../contracts/assistant'
 import { EditWorkspace } from './edits'
@@ -65,10 +65,13 @@ const definitions = {
     schema: z.object({}).strict(),
   },
 }
-export const editingTools: FunctionDeclaration[] = Object.entries(definitions).map(([name, definition]) => ({
-  name,
-  description: definition.description,
-  parametersJsonSchema: z.toJSONSchema(definition.schema),
+export const editingTools: ChatCompletionTool[] = Object.entries(definitions).map(([name, definition]) => ({
+  type: 'function' as const,
+  function: {
+    name,
+    description: definition.description,
+    parameters: z.toJSONSchema(definition.schema),
+  },
 }))
 export function executeTool(work: EditWorkspace, name: string, args: unknown) {
   if (!(name in definitions)) throw new Error('Unsupported assistant tool')

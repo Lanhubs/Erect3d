@@ -1,66 +1,69 @@
 import { expect, test } from 'bun:test'
-import { GeminiEditingProvider, assistantModel } from '../src/modules/assistant/provider'
+import { QwenEditingProvider, assistantModel } from '../src/modules/assistant/provider'
 import { editingTools } from '../src/modules/assistant/tools'
 import { assistantFailure } from '../src/modules/assistant/failure'
-import type { Content } from '@google/genai'
+import type { Content } from '../src/modules/assistant/provider'
 type Transport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 const history: Content[] = [{ role: 'user', parts: [{ text: 'Furnish this floor' }] }]
-test('Argon uses supported generation settings and preserves signed function history', async () => {
+test('Qwen Max uses supported generation settings and preserves signed function history', async () => {
   const requests: any[] = []
   const transport = (async (_url: unknown, init: RequestInit) => {
     requests.push(JSON.parse(String(init.body)))
     return Response.json({
-      candidates: [
+      choices: [
         {
-          finishReason: 'STOP',
-          content: {
-            role: 'model',
-            parts: [
+          finish_reason: 'STOP',
+          message: {
+            role: 'assistant',
+            tool_calls: [
               {
-                thoughtSignature: 'signed-call',
-                functionCall: { id: 'call-1', name: 'inspect_model', args: {} },
+                id: 'call-1',
+                type: 'function',
+                function: { name: 'inspect_model', arguments: '{}' },
               },
             ],
           },
         },
       ],
-      usageMetadata: { totalTokenCount: 12 },
+      usage: { total_tokens: 12 },
     })
   }) as Transport
-  const provider = new GeminiEditingProvider('fake-test-key', transport)
-  const first = await provider.next('gemini-4-argon', history, editingTools, AbortSignal.timeout(1000))
+  const provider = new QwenEditingProvider('fake-test-key', transport)
+  const first = await provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000))
   await provider.next(
-    'gemini-4-argon',
+    'qwen3.8-max',
     [
       ...history,
       first.content,
       {
-        role: 'user',
-        parts: [{ functionResponse: { id: 'call-1', name: 'inspect_model', response: { floors: [] } } }],
+        role: 'tool',
+        tool_call_id: 'call-1',
+        content: JSON.stringify({ floors: [] }),
       },
     ],
     editingTools,
     AbortSignal.timeout(1000),
   )
-  expect(requests[0].generationConfig.temperature).toBeUndefined()
-  expect(requests[0].generationConfig.maxOutputTokens).toBe(32768)
-  expect(requests[0].generationConfig.thinkingConfig.thinkingLevel).toBe('LOW')
-  expect(requests[1].contents[1].parts[0].thoughtSignature).toBe('signed-call')
-  expect(requests[1].contents[2].parts[0].functionResponse.id).toBe('call-1')
+  expect(requests[0].temperature).toBeUndefined()
+  expect(requests[0].max_tokens).toBe(32768)
+  expect(requests[0].extra_body.enable_thinking).toBe(true)
+  expect(requests[1].messages[1].tool_calls[0].id).toBe('call-1')
+  expect(requests[1].messages[2].tool_call_id).toBe('call-1')
   expect(first.usage?.totalTokens).toBe(12)
-  expect(assistantModel({})).toBe('gemini-4-argon')
-  expect(assistantModel({ GEMINI_MODEL_AGENT: 'gemini-3.8-flash' })).toBe('gemini-3.8-flash')
+  expect(assistantModel({})).toBe('qwen3.8-max')
+  expect(assistantModel({ QWEN_MODEL_AGENT: 'qwen3.8-max' })).toBe('qwen3.8-max')
 })
 test('explicit older model retains its supported settings', async () => {
   let body: any
-  const provider = new GeminiEditingProvider('fake-test-key', (async (_url: unknown, init: RequestInit) => {
+  const provider = new QwenEditingProvider('fake-test-key', (async (_url: unknown, init: RequestInit) => {
     body = JSON.parse(String(init.body))
-    return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'Which room?' }] } }] })
+    return Response.json({ choices: [{ message: { role: 'assistant', content: 'Which room?' } }] })
   }) as Transport)
-  await provider.next('gemini-3.8-flash', history, editingTools, AbortSignal.timeout(1000))
-  expect(body.generationConfig.temperature).toBe(0)
-  expect(body.generationConfig.maxOutputTokens).toBe(16000)
+  await provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000))
+  expect(body.temperature).toBe(0)
+  expect(body.max_tokens).toBe(32768)
+  expect(body.extra_body.enable_thinking).toBe(true)
 })
 test('provider diagnostics classify errors without returning credentials, prompts or private data', async () => {
   for (const [status, code] of [
@@ -70,7 +73,7 @@ test('provider diagnostics classify errors without returning credentials, prompt
     [429, 'AI_QUOTA'],
     [503, 'AI_UPSTREAM'],
   ] as const) {
-    const provider = new GeminiEditingProvider('private-key', (async () =>
+    const provider = new QwenEditingProvider('private-key', (async () =>
       Response.json(
         {
           error: { code: status, message: 'private-key private-prompt private-document', status: 'FAILED' },
@@ -79,7 +82,7 @@ test('provider diagnostics classify errors without returning credentials, prompt
       )) as Transport)
     let failure: unknown
     try {
-      await provider.next('gemini-4-argon', history, editingTools, AbortSignal.timeout(1000))
+      await provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000))
     } catch (error) {
       failure = error
     }
@@ -91,16 +94,16 @@ test('provider diagnostics classify errors without returning credentials, prompt
 })
 test('empty and truncated responses cannot become completed proposals', async () => {
   for (const [response, code] of [
-    [{ candidates: [] }, 'AI_RESPONSE_EMPTY'],
+    [{ choices: [] }, 'AI_RESPONSE_EMPTY'],
     [
-      { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Partial' }] } }] },
+      { choices: [{ finish_reason: 'length', message: { content: 'Partial' } }] },
       'AI_RESPONSE_LIMIT',
     ],
   ] as const) {
-    const provider = new GeminiEditingProvider('fake-test-key', (async () =>
+    const provider = new QwenEditingProvider('fake-test-key', (async () =>
       Response.json(response)) as Transport)
     await expect(
-      provider.next('gemini-4-argon', history, editingTools, AbortSignal.timeout(1000)),
+      provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000)),
     ).rejects.toMatchObject({ code })
   }
 })

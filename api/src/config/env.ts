@@ -9,10 +9,7 @@ const schema = z
     HOST: z.string().default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     DATABASE_URL: z.string().url(),
-    DATABASE_TLS: z.enum(['disable', 'verify-full']).default('disable'),
-    DATABASE_CA_FILE: optionalText,
-    DATABASE_SERVER_NAME: optionalText,
-    DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+
     ALLOWED_ORIGINS: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
     COOKIE_NAME: z
       .string()
@@ -37,15 +34,15 @@ const schema = z
     CAD_MAX_BYTES: z.coerce.number().int().min(1_048_576).max(67_108_864).default(33_554_432),
     CAD_CONVERT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
     CAD_MAX_ENTITIES: z.coerce.number().int().min(1_000).max(1_000_000).default(200_000),
-    GEMINI_API_KEY: optionalText,
-    GEMINI_MODEL_AGENT: optionalText,
-    GEMINI_MODEL_REPAIR: optionalText,
+    DASHSCOPE_API_KEY: optionalText,
+    QWEN_MODEL_AGENT: optionalText,
+    QWEN_MODEL_REPAIR: optionalText,
     // The build guide's optional AI layer stays off until an operator turns it
-    // on deliberately: it must never spend another project's Gemini key.
+    // on deliberately: it must never spend another project's Qwen key.
     GUIDE_AI_ENABLED: z.enum(['true', 'false']).default('false'),
-    GEMINI_MODEL_PLAN: z.string().default('gemini-3.8-flash'),
-    GEMINI_MODEL_FAST: z.string().default('gemini-3.5-flash-lite'),
-    GEMINI_MODEL_COMPLEX: z.string().default('gemini-3.8-flash'),
+    QWEN_MODEL_PLAN: z.string().default('qwen3.8-max'),
+    QWEN_MODEL_FAST: z.string().default('qwen3.8-max'),
+    QWEN_MODEL_COMPLEX: z.string().default('qwen3.8-max'),
     AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(25),
     AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(300000),
     BACHS_API_KEY: optionalText,

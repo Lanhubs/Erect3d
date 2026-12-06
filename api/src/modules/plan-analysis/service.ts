@@ -8,7 +8,7 @@ import { checksum } from '../../security/tokens'
 import { idempotent } from '../../security/idempotency'
 import { enqueue } from '../../jobs/queue'
 import { audit, emit } from '../audit/service'
-import { promptVersion } from '../ai/gemini'
+import { promptVersion } from '../ai/qwen'
 import { loadDocument } from '../projects/documents'
 import { captureContext } from './model-context'
 import { isRasterMime } from '../../../../client/src/domain/sourceMime'
@@ -23,7 +23,7 @@ export async function requestAnalysis(
   key: string | undefined,
   requestId: string,
 ) {
-  if (!config.GEMINI_API_KEY)
+  if (!config.DASHSCOPE_API_KEY)
     throw new ApiError(503, 'AI_UNAVAILABLE', 'Cloud interpretation has not been configured')
   if (input.options.purpose === 'rebuild' && input.options.engine !== 'backend')
     throw new ApiError(422, 'FULL_SOURCE_REQUIRED', 'Reconstruct a complete floor with the backend engine')
@@ -84,7 +84,7 @@ export async function requestAnalysis(
         'Sync the current source scale and alignment before requesting interpretation',
       )
     }
-    const model = input.options.complex ? config.GEMINI_MODEL_COMPLEX : config.GEMINI_MODEL_PLAN
+    const model = input.options.complex ? config.QWEN_MODEL_COMPLEX : config.QWEN_MODEL_PLAN
     const [linked] =
       await tx`SELECT a.id,a.sha256,a.size,a.metadata,a.mime,a.state,s.raster_asset_id,s.page FROM source_plans s JOIN assets a ON a.id=s.original_asset_id
       WHERE s.project_id=${projectId} AND s.source_id=${source.id} AND a.project_id=${projectId}`
@@ -124,8 +124,8 @@ export async function requestAnalysis(
       documentHash: linked?.sha256,
       input: payload,
       model,
-      fastModel: config.GEMINI_MODEL_FAST,
-      repairModel: config.GEMINI_MODEL_REPAIR || model,
+      fastModel: config.QWEN_MODEL_FAST,
+      repairModel: config.QWEN_MODEL_REPAIR || model,
       promptVersion,
       schemaVersion: 5,
     })

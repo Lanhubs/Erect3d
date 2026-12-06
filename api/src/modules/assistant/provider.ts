@@ -1,17 +1,19 @@
-import { providerFetch } from '../ai/fetch'
+import { qwenFetch } from '../ai/qwen-fetch'
 import { classifyFailure, ProviderFailure } from '../ai/provider'
-import { GoogleGenAI, ThinkingLevel, type Content, type FunctionDeclaration } from '@google/genai'
+import { OpenAI } from 'openai'
+import type { ChatCompletionTool, ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+export type Content = ChatCompletionMessageParam
 export type AgentReply = { content: Content; text: string; usage?: Record<string, number | undefined> }
 export interface EditingProvider {
   next(
     model: string,
     history: Content[],
-    tools: FunctionDeclaration[],
+    tools: ChatCompletionTool[],
     signal: AbortSignal,
   ): Promise<AgentReply>
 }
-export const assistantModel = (config: { GEMINI_MODEL_AGENT?: string }) =>
-  config.GEMINI_MODEL_AGENT || 'gemini-4-argon'
+export const assistantModel = (config: { QWEN_MODEL_AGENT?: string }) =>
+  config.QWEN_MODEL_AGENT || 'qwen3.8-max'
 export const editingInstructions = `You are the Erect3D design assistant. Help edit the existing semantic building, never invent a successful action.
 Work only inside the supplied scope. Selection and level IDs refer to the actual model. Inspect entities and schemas before editing. The initial context already contains inspect_model, targetFloor geometry and the furnitureCatalog schema; reuse these rather than fetching them again. Inspect more collections only when the capped context lacks evidence needed for the change.
 All model coordinates and distances are metres; angles are degrees except architectural systems whose schema documents radians.
@@ -35,47 +37,51 @@ Only user-requested changes belong in the proposal. Explain assumptions and depe
 Do not say changes were applied; describe a proposal ready to preview. A failed validation needs correction; at most one repair is permitted.
 Describe proposals in conditional language, such as 'would change'. Do not say an element 'has been updated' before Apply.
 Respond plainly and briefly. Do not expose internal entity IDs, enum keys, tool arguments, JSON or private thought processes to the user.`
-export class GeminiEditingProvider implements EditingProvider {
-  private client: GoogleGenAI
-  constructor(key: string, fetcher: typeof providerFetch = providerFetch) {
-    this.client = new GoogleGenAI({ apiKey: key, httpOptions: { fetch: fetcher } })
+
+export class QwenEditingProvider implements EditingProvider {
+  private client: OpenAI
+
+  constructor(key: string, baseURL?: string) {
+    this.client = new OpenAI({
+      apiKey: key,
+      baseURL: baseURL || 'https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1',
+      httpAgent: qwenFetch as any,
+    })
   }
+
   async next(
     model: string,
     history: Content[],
-    tools: FunctionDeclaration[],
+    tools: any[],
     signal: AbortSignal,
   ): Promise<AgentReply> {
     try {
-      const argon = /^gemini-4(?:-|$)/.test(model)
-      const response = await this.client.models.generateContent({
+      const response = await this.client.chat.completions.create({
         model,
-        contents: history,
-        config: {
-          systemInstruction: editingInstructions,
-          tools: [{ functionDeclarations: tools }],
-          abortSignal: signal,
-          ...(argon ? {} : { temperature: 0 }),
-          maxOutputTokens: argon ? 32768 : 16000,
-          ...(/^gemini-[34]/.test(model) ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
-        },
-      })
-      const content = response.candidates?.[0]?.content
-      if (response.candidates?.[0]?.finishReason === 'MAX_TOKENS')
+        messages: [
+          { role: 'system', content: editingInstructions },
+          ...history,
+        ] as any,
+        tools: tools.map((t) => ({ type: 'function', function: t })),
+        tool_choice: 'auto',
+        temperature: 0,
+        max_tokens: 32768,
+        stream: false,
+      }, { signal })
+
+      const message = response.choices[0]?.message
+      if (response.choices[0]?.finish_reason === 'length')
         throw new ProviderFailure('AI_RESPONSE_LIMIT', false)
-      if (!content?.parts?.some((part) => part.functionCall || (!part.thought && part.text)))
+      if (!message?.tool_calls?.length && !message?.content)
         throw new ProviderFailure('AI_RESPONSE_EMPTY', false)
+
       return {
-        content,
-        text:
-          content.parts
-            ?.filter((part) => !part.thought && part.text)
-            .map((part) => part.text)
-            .join('\n') || '',
+        content: message as Content,
+        text: message?.content || '',
         usage: {
-          promptTokens: response.usageMetadata?.promptTokenCount,
-          outputTokens: response.usageMetadata?.candidatesTokenCount,
-          totalTokens: response.usageMetadata?.totalTokenCount,
+          promptTokens: response.usage?.prompt_tokens,
+          outputTokens: response.usage?.completion_tokens,
+          totalTokens: response.usage?.total_tokens,
         },
       }
     } catch (error) {

@@ -3,16 +3,21 @@ import { readFileSync } from 'node:fs'
 import type { Config } from '../config/env'
 export type Database = SQL
 export function connect(config: Config) {
+  const url = new URL(config.DATABASE_URL)
+  const poolSize = Number(url.searchParams.get('pool_size') || '10')
+  const tlsMode = url.searchParams.get('sslmode') || 'disable'
+  const serverName = url.searchParams.get('ssl_server_name') || url.hostname
+  const caFile = url.searchParams.get('ssl_ca_file') || undefined
   return new SQL(config.DATABASE_URL, {
-    max: config.DB_POOL_SIZE,
+    max: poolSize,
     idleTimeout: 30,
     connectionTimeout: 10,
     tls:
-      config.DATABASE_TLS === 'verify-full'
+      tlsMode === 'verify-full'
         ? {
             rejectUnauthorized: true,
-            serverName: config.DATABASE_SERVER_NAME || new URL(config.DATABASE_URL).hostname,
-            ...(config.DATABASE_CA_FILE ? { ca: readFileSync(config.DATABASE_CA_FILE, 'utf8') } : {}),
+            serverName,
+            ...(caFile ? { ca: readFileSync(caFile, 'utf8') } : {}),
           }
         : false,
     onconnect: () => {},

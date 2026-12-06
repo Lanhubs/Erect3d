@@ -105,7 +105,7 @@ export function buildGuideRoutes(services: Services) {
           await reserveOperationCredit(tx, actor.id, 'guide_ai', 'job', jobId)
         await tx`UPDATE jobs SET max_attempts=1 WHERE id=${jobId}`
         await tx`INSERT INTO ai_usage(actor_id,team_id,project_id,job_id,model,kind) VALUES
-          (${actor.id},${project.team_id},${projectId},${jobId},${config.GEMINI_MODEL_AGENT || 'gemini-4-argon'},'build.guide')`
+          (${actor.id},${project.team_id},${projectId},${jobId},${config.QWEN_MODEL_AGENT || 'qwen3.8-max'},'build.guide')`
         return { jobId }
       },
     )

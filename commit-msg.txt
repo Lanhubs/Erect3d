@@ -1,22 +1,21 @@
-feat: architectural components system + AI timeout fix + OpenCV-first analysis
+feat: switch AI provider from Gemini to Qwen 3.8 Max (DashScope)
 
-Architectural Components System:
-- New ArchitecturalComponent type with 14 component kinds (beam, column, lintel, parapet, cantilever, balcony, canopy, straight/L/U/spiral stairs, ramp, foundation, footing, retaining-wall)
-- Full geometry generation, snapping, relationships, persistence
-- ComponentLibraryPanel UI with categorized library
-- ComponentInspector for properties (dimensions, profiles, materials, relationships)
-- ComponentMesh renderer for 3D visualization
-- Integrated into LevelGeometry, StructurePanel, Inspector
-- Backward compatible with existing projects
+Core changes:
+- Replace @google/genai with openai npm package
+- New QwenProvider for plan analysis (api/src/modules/ai/qwen.ts)
+- New QwenEditingProvider for assistant editing (api/src/modules/assistant/qwen.ts)
+- New QwenGuideProvider for build guide (api/src/modules/build-guide/qwen.ts)
+- Custom qwenFetch with enable_thinking parameter injection (api/src/modules/ai/qwen-fetch.ts)
+- Updated env vars: GEMINI_* -> DASHSCOPE_API_KEY, QWEN_MODEL_*
+- Updated config/env.ts, services.ts, validate.ts, db/connection.ts
+- Updated assistant/provider.ts, tools.ts to use OpenAI ChatCompletionTool types
+- Updated plan-analysis, build-guide, analyze workers to use Qwen models
+- Custom fetcher (qwenFetch) injects enable_thinking for Qwen models
+- Removed extra_body/extra_query hacks, using custom fetcher instead
+- Fixed signal passing (as option, not request body)
+- AI_TIMEOUT_MS default increased to 300000ms (5 min)
 
-AI Analysis Fixes:
-- Increased AI_TIMEOUT_MS default from 3min to 5min (max allowed)
-- OpenCV-first workflow: in direct/rebuild mode, send ONLY structured measurements to Gemini (no images)
-- Eliminates image upload overhead, reduces tokens, prevents timeouts
-- Restores efficient: OpenCV measures -> Gemini constructs
-
-Other:
-- Fixed duplicate functions in ComponentMesh.tsx
-- Added component selection handling in elementGeometry.ts and elementMutation.ts
-- Fixed dev:api to run from root (eliminates 'not in project directory' warnings)
-- Updated repo script to run API from root
+Known issues (follow-up needed):
+- run.ts uses old Google GenAI format (parts/functionCall) - needs rewrite to OpenAI format
+- Test files use old Google GenAI format - need updates
+- AI_TIMEOUT_MS increased to 5 min for complex reconstructions

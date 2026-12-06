@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 function dnsFailure(error: unknown): boolean {
   for (let depth = 0; error && typeof error === 'object' && depth < 4; depth++) {
     const item = error as { code?: string; message?: string; cause?: unknown }

@@ -28,7 +28,7 @@ export const floorDesign = z
   })
   .strict()
 
-// Gemini authors the actual plan. This compiler resolves only local references and
+// Qwen authors the actual plan. This compiler resolves only local references and
 // geometry ownership; it does not substitute a canned house or execute provider code.
 export function designFloor(work: EditWorkspace, input: z.infer<typeof floorDesign>) {
   const { building } = scopeContext(work.document, work.scope)

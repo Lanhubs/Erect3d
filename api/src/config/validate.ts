@@ -108,11 +108,12 @@ export function validateConfiguration(
     })
   }
   if (env.NODE_ENV === 'production') {
-    if (env.DATABASE_TLS !== 'verify-full')
+    const dbUrl = new URL(env.DATABASE_URL)
+    if (dbUrl.searchParams.get('sslmode') !== 'verify-full')
       context.addIssue({
         code: 'custom',
-        path: ['DATABASE_TLS'],
-        message: 'Production requires verified database TLS',
+        path: ['DATABASE_URL'],
+        message: 'Production requires verified database TLS (sslmode=verify-full)',
       })
     if (origins.some((value) => !value.startsWith('https://')))
       context.addIssue({

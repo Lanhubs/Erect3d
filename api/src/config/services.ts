@@ -5,15 +5,15 @@ import { PrivateFilesystem } from '../storage/filesystem'
 import { RateLimiter } from '../security/rate-limit'
 import { Metrics } from '../middleware/observability'
 import { Hub } from '../realtime/hub'
-import { GeminiProvider } from '../modules/ai/gemini'
+import { QwenProvider } from '../modules/ai/qwen'
 import type { PlanIntelligenceProvider } from '../modules/ai/provider'
 import { Readiness } from '../middleware/readiness'
 import type { TelemetrySink } from '../middleware/telemetry'
 import { OtlpSink } from '../middleware/otlp'
 import { configureLogging } from '../logging'
 import { RequestedAnalysis } from '../workers/requested-analysis'
-import { GeminiEditingProvider, type EditingProvider } from '../modules/assistant/provider'
-import { GeminiGuideProvider, type GuideProvider } from '../modules/build-guide/provider'
+import { QwenEditingProvider, type EditingProvider } from '../modules/assistant/provider'
+import { QwenGuideProvider, type GuideProvider } from '../modules/build-guide/qwen'
 export type Services = ReturnType<typeof createServices>
 export function createServices(
   config: Config,
@@ -36,16 +36,16 @@ export function createServices(
         ? new PrivateR2(config)
         : undefined)
   const provider =
-    overrides.provider || (config.GEMINI_API_KEY ? new GeminiProvider(config.GEMINI_API_KEY) : undefined)
+    overrides.provider || (config.DASHSCOPE_API_KEY ? new QwenProvider(config.DASHSCOPE_API_KEY) : undefined)
   const editingProvider =
     overrides.editingProvider ||
-    (config.GEMINI_API_KEY ? new GeminiEditingProvider(config.GEMINI_API_KEY) : undefined)
+    (config.DASHSCOPE_API_KEY ? new QwenEditingProvider(config.DASHSCOPE_API_KEY) : undefined)
   // The build guide's AI layer is opt-in per deployment (GUIDE_AI_ENABLED) so a
   // borrowed key can never be spent by accident.
   const guideProvider =
     overrides.guideProvider ||
-    (config.GEMINI_API_KEY && config.GUIDE_AI_ENABLED === 'true'
-      ? new GeminiGuideProvider(config.GEMINI_API_KEY)
+    (config.DASHSCOPE_API_KEY && config.GUIDE_AI_ENABLED === 'true'
+      ? new QwenGuideProvider(config.DASHSCOPE_API_KEY)
       : undefined)
   const telemetry =
     overrides.telemetry ||
