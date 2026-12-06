@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type {
+  ArchitecturalComponent,
   Door,
   Passage,
   Project,
@@ -30,6 +31,7 @@ type Model = {
   ramps: Ramp[]
   seatingSections: SeatingSection[]
   roof?: Roof
+  components?: ArchitecturalComponent[]
 }
 type State = {
   project: Project | null
@@ -193,6 +195,7 @@ export const useProject = create<State>((set, get) => ({
       ramps: level.ramps || [],
       seatingSections: level.seatingSections || [],
       roof: level.roof,
+      components: level.components || [],
     }
     Object.assign(level, change(before))
     if (level.roof !== before.roof && level.roof) next.buildings[0].roof = level.roof

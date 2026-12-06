@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import { offlineShell } from './offlineShell.ts'
 import tailwindcss from '@tailwindcss/vite'
 
-const apiTarget = process.env.ERECT_API_PROXY || 'http://127.0.0.1:4000'
+const apiTarget = 'http://127.0.0.1:4000'
 const apiProxy = {
   '/api': { target: apiTarget, ws: true },
   '/ready': apiTarget,

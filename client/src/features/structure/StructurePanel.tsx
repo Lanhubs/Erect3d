@@ -4,6 +4,7 @@ import { useProject } from '../../state/project'
 import { ColumnSection } from './ColumnSection'
 import { SlabSection } from './SlabSection'
 import { StairSection } from './StairSection'
+import { ComponentLibraryPanel } from './ComponentLibraryPanel'
 import type { LevelEdit, VoidSize } from './structureRules'
 import './structure.css'
 
@@ -39,7 +40,8 @@ export function StructurePanel({
       <button className="structure-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
         Structure · {level.slabs?.length || 0} slabs · {level.columns?.length || 0} columns ·{' '}
         {level.stairs?.length || 0} stairs · {level.ramps?.length || 0} ramps ·{' '}
-        {level.seatingSections?.length || 0} seating zones <span>{open ? '−' : '+'}</span>
+        {level.seatingSections?.length || 0} seating zones · {level.components?.length || 0} components
+        <span>{open ? '−' : '+'}</span>
       </button>
       {open && (
         <div className="structure-body">
@@ -48,6 +50,7 @@ export function StructurePanel({
               {error}
             </div>
           )}
+          <ComponentLibraryPanel level={level} select={select} embedded />
           <SlabSection
             level={level}
             select={select}

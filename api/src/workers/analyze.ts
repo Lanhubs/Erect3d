@@ -161,7 +161,21 @@ export async function analyze(
       proposals.push(auditing ? guardMeasurementAudit(proposal, measured, auditBaseline) : proposal)
       continue
     }
-    const model = pass.includes('fixtures') ? config.GEMINI_MODEL_FAST : analysis.model
+    // Use fast model for simple passes to reduce token consumption and latency
+    const fastPasses = [
+      'global-understanding',
+      'structure',
+      'openings',
+      'rooms-labels',
+      'circulation',
+      'consistency',
+      'native-measurement-audit',
+      'fixtures',
+      'furniture-fixtures',
+    ]
+    const model = fastPasses.some((fp) => pass.startsWith(fp))
+      ? config.GEMINI_MODEL_FAST
+      : analysis.model
     await analysisProgress(db, job, pass, stages, proposals.map((_, index) => stages[index]).filter(Boolean))
     const callId = await db.begin(async (tx) => {
       await assertLease(tx, job)
@@ -205,7 +219,8 @@ export async function analyze(
           purpose: input.options.purpose,
           engine: input.options.engine,
           document,
-          details: detail ? undefined : details,
+          // Only send detail crops for detail passes and reconstruct-model to reduce tokens
+          details: (detail || pass === 'reconstruct-model') ? details : undefined,
         },
         timeout,
       )

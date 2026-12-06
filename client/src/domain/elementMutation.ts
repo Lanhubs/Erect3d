@@ -1,11 +1,21 @@
 import { mutateSystem } from './systemEditing'
-import type { Building, Point, Selection } from './types'
+import type { Building, Point, Selection, ArchitecturalComponent, ComponentKind } from './types'
 import { selectedElement, pointsCenter, type ElementChange } from './elementGeometry'
 import { nearestWallOffset, wallWithEndpoint } from '../geometry/math'
 import { updateFenceBoundary } from '../geometry/site'
 import { updateStair } from './structure'
 import type { Project } from './types'
 import { furnitureIssues } from '../furniture/entities'
+
+const componentKinds: ComponentKind[] = [
+  'beam', 'column', 'lintel', 'parapet', 'cantilever', 'balcony', 'canopy',
+  'straight-stair', 'l-stair', 'u-stair', 'spiral-stair', 'ramp', 'foundation',
+  'footing', 'retaining-wall'
+]
+
+function isArchitecturalComponent(element: any): element is ArchitecturalComponent {
+  return element && typeof element === 'object' && 'kind' in element && componentKinds.includes(element.kind as ComponentKind)
+}
 
 export function mutateElement(
   project: Project,
@@ -107,6 +117,24 @@ export function mutateElement(
     element.rotation = (element.rotation || 0) + (change.rotate || 0)
     if (change.height) element.height += change.height
     if ('levelId' in element) element.roomId = furnitureIssues(element, level, building.levels).roomId
+  } else if (selection.kind === 'component' && isArchitecturalComponent(element)) {
+    // Handle architectural components - they can have position or start/end
+    if (element.position) {
+      element.position = change.vertex?.point || map(element.position)
+      element.width = (element.width ?? 1) * scale
+      element.depth = (element.depth ?? 1) * scale
+      if (element.diameter) element.diameter *= scale
+      element.rotation = (element.rotation || 0) + (change.rotate || 0)
+      if (change.height) element.height = (element.height ?? 1) + change.height
+    } else if (element.start && element.end) {
+      element.start = mapped[0]
+      element.end = mapped[1]
+      if ('width' in element) element.width *= scale
+      if ('depth' in element) element.depth *= scale
+      if (change.height) {
+        if ('height' in element) element.height += change.height
+      }
+    }
   } else if ('start' in element && 'end' in element) {
     if (selection.kind === 'wall' && 'thickness' in element && 'height' in element) {
       const proposed = change.vertex

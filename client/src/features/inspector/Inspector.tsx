@@ -8,6 +8,7 @@ import { RoofControls } from './RoofControls'
 import { validateOpening } from '../../geometry/openingValidation'
 import { StructureInspector } from './StructureInspector'
 import { DetailInspector } from './DetailInspector'
+import { ComponentInspector } from './ComponentInspector'
 import { OpeningInspector } from './OpeningInspector'
 import { SiteControls } from './SiteControls'
 import { FurnitureInspector } from '../../furniture/FurnitureInspector'
@@ -70,6 +71,8 @@ export function Inspector({
     )
   if (selection.kind === 'detail')
     return <DetailInspector level={level} selection={selection} open={open} onClose={onClose} />
+  if (selection.kind === 'component')
+    return <ComponentInspector level={level} selection={selection} open={open} onClose={onClose} />
   const update = (
     kind: 'walls' | 'doors' | 'windows' | 'passages' | 'rooms',
     change: Record<string, string | number>,

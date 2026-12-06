@@ -78,18 +78,25 @@ export class GeminiProvider implements PlanIntelligenceProvider {
               {
                 text: JSON.stringify(planRequestContext(input, direct, audit)),
               },
-              { inlineData: { mimeType: input.mime, data: Buffer.from(input.bytes).toString('base64') } },
-              ...(input.preprocessedImage
+              // In direct/rebuild mode, OpenCV has already measured the plan precisely.
+              // Send ONLY structured measurements (no image) for faster, cheaper processing.
+              // In enhancement/hybrid mode, send the image for visual verification.
+              ...(!direct
                 ? [
-                    {
-                      text: 'Detection-only preprocessed view of the same complete source image. Broad colored fills were removed; coordinates and dimensions are unchanged. Use this only to inspect linework and always verify interpretation against the original image.',
-                    },
-                    {
-                      inlineData: {
-                        mimeType: input.preprocessedImage.mime,
-                        data: Buffer.from(input.preprocessedImage.bytes).toString('base64'),
-                      },
-                    },
+                    { inlineData: { mimeType: input.mime, data: Buffer.from(input.bytes).toString('base64') } },
+                    ...(input.preprocessedImage
+                      ? [
+                          {
+                            text: 'Detection-only preprocessed view of the same complete source image. Broad colored fills were removed; coordinates and dimensions are unchanged. Use this only to inspect linework and always verify interpretation against the original image.',
+                          },
+                          {
+                            inlineData: {
+                              mimeType: input.preprocessedImage.mime,
+                              data: Buffer.from(input.preprocessedImage.bytes).toString('base64'),
+                            },
+                          },
+                        ]
+                      : []),
                   ]
                 : []),
               ...(input.designReference

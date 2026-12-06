@@ -38,7 +38,12 @@ if (task?.startsWith('dev:')) {
   }
   const target = targets[task.slice(4)]
   if (!target) throw new Error(`Unknown development target: ${task}`)
-  run(['run', target[1]], target[0])
+  // For API, run from root to avoid "not in project directory" warnings
+  if (target[0] === 'api') {
+    run(['--watch', 'api/src/index.ts'], '.')
+  } else {
+    run(['run', target[1]], target[0])
+  }
 } else if (task === 'build') {
   run(['run', 'build'], 'client')
 } else if (task === 'verify') {

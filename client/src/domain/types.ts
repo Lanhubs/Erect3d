@@ -140,6 +140,162 @@ export type SeatingSection = {
   aisle?: boolean
   rowWidthGrowth?: number
 }
+export type BeamProfile =
+  | 'rectangular'
+  | 'square'
+  | 'circular'
+  | 'i-section'
+  | 't-section'
+  | 'channel'
+  | 'hollow-rectangular'
+  | 'hollow-square'
+  | 'hollow-circular'
+
+export type ColumnProfile =
+  | 'rectangular'
+  | 'square'
+  | 'circular'
+  | 'i-section'
+  | 't-section'
+  | 'channel'
+  | 'hollow-rectangular'
+  | 'hollow-square'
+  | 'hollow-circular'
+
+export type FoundationType =
+  | 'strip'
+  | 'pad'
+  | 'raft'
+  | 'pile-cap'
+  | 'pier'
+
+export type ComponentKind =
+  // Structural
+  | 'beam'
+  | 'column'
+  | 'lintel'
+  | 'structural-frame'
+  | 'foundation'
+  | 'footing'
+  | 'brace'
+  // Architectural & Exterior
+  | 'parapet'
+  | 'cantilever'
+  | 'balcony'
+  | 'roof-overhang'
+  | 'fascia'
+  | 'soffit'
+  | 'canopy'
+  | 'awning'
+  | 'pergola'
+  | 'sunshade'
+  | 'louvers'
+  | 'architectural-screen'
+  // Circulation
+  | 'straight-stair'
+  | 'l-stair'
+  | 'u-stair'
+  | 'spiral-stair'
+  | 'stair-landing'
+  | 'ramp'
+  // Site & External
+  | 'retaining-wall'
+  | 'boundary-wall'
+  | 'fence'
+  | 'gate'
+  | 'porch'
+  | 'external-platform'
+  | 'entrance-steps'
+
+export type BeamProfileType = BeamProfile
+export type ColumnProfileType = ColumnProfile
+export type FoundationTypeType = FoundationType
+export type StairForm = 'straight' | 'L' | 'U' | 'spiral'
+
+export type ComponentMaterial =
+  | 'concrete'
+  | 'reinforced-concrete'
+  | 'steel'
+  | 'timber'
+  | 'steel-galvanized'
+  | 'aluminium'
+  | 'glass'
+  | 'masonry'
+  | 'stone'
+  | 'composite'
+
+export type AttachmentType =
+  | 'fixed'
+  | 'pinned'
+  | 'roller'
+  | 'welded'
+  | 'bolted'
+  | 'none'
+
+export type ComponentRelationship = {
+  targetId: string
+  targetKind: 'wall' | 'column' | 'beam' | 'slab' | 'opening' | 'level'
+  attachmentType: AttachmentType
+  offset?: number
+  constraints?: string[]
+}
+
+export interface ArchitecturalComponent {
+  id: string
+  kind: ComponentKind
+  name: string
+  levelId: string
+  // Geometry
+  start: Point
+  end?: Point
+  position?: Point
+  rotation?: number
+  elevation: number
+  // Dimensions
+  length?: number
+  width: number
+  height: number
+  depth?: number
+  // Profile & Profile-specific dimensions
+  profile?: BeamProfile | ColumnProfile
+  flangeWidth?: number
+  flangeThickness?: number
+  webThickness?: number
+  innerWidth?: number
+  innerHeight?: number
+  diameter?: number
+  innerDiameter?: number
+  // Stair-specific
+  form?: 'straight' | 'L' | 'U' | 'spiral'
+  riserHeight?: number
+  treadDepth?: number
+  landingLength?: number
+  landingWidth?: number
+  riserCount?: number
+  fromLevelId?: string
+  toLevelId?: string
+  // Foundation-specific
+  foundationType?: FoundationType
+  thickness?: number
+  // Ramp-specific
+  startElevation?: number
+  endElevation?: number
+  // Relationships
+  relationships?: ComponentRelationship[]
+  // Properties
+  material: ComponentMaterial
+  color?: string
+  visible?: boolean
+  locked?: boolean
+  // Metadata
+  createdAt: number
+  updatedAt: number
+  // Preview/Placement state
+  isPreview?: boolean
+  previewStart?: Point
+  previewEnd?: Point
+}
+
 export type ArchitecturalDetail = {
   id: string
   name: string
@@ -260,6 +416,7 @@ export type Level = {
   ramps?: Ramp[]
   seatingSections?: SeatingSection[]
   details?: ArchitecturalDetail[]
+  components?: ArchitecturalComponent[]
   stairGuides?: StairGuide[]
   furniture?: FurnitureObject[]
   sourceId?: string
@@ -328,6 +485,7 @@ export type EntityKind =
   | 'detail'
   | 'fence'
   | 'furniture'
+  | 'component'
 export type Selection = { kind: EntityKind; id: string; floorIndex?: number } | null
 export const uid = (prefix: string) => `${prefix}_${crypto.randomUUID()}`
 export const levelOf = (project: Project) => project.buildings[0].levels[0]

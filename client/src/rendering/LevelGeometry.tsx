@@ -9,6 +9,7 @@ import { StairMesh } from './StairMesh'
 import { RampMesh } from './RampMesh'
 import { SeatingMesh } from './SeatingMesh'
 import { ArchitecturalDetailMesh } from './ArchitecturalDetailMesh'
+import { ComponentMesh } from './ComponentMesh'
 import { ceilingPlan } from '../geometry/ceilings'
 import { CeilingSurface } from './CeilingSurface'
 import { VerandaMesh } from './VerandaMesh'
@@ -140,6 +141,9 @@ export function LevelGeometry({
       ))}
       {level.seatingSections?.map((section) => (
         <SeatingMesh key={section.id} section={section} selection={selection} select={select} />
+      ))}
+      {level.components?.map((component) => (
+        <ComponentMesh key={component.id} component={component} selection={selection} select={select} />
       ))}
       {!!rails.length && <RailingInstances details={rails} select={select} />}
       {level.details

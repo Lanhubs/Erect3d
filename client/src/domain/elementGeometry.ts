@@ -1,7 +1,17 @@
 import { systemSelection } from './systemEditing'
-import type { Building, Level, Point, Selection } from './types'
+import type { Building, Level, Point, Selection, ArchitecturalComponent, ComponentKind } from './types'
 import { atWall } from '../geometry/math'
 import { stairOpening } from '../geometry/stairs'
+
+const componentKinds: ComponentKind[] = [
+  'beam', 'column', 'lintel', 'parapet', 'cantilever', 'balcony', 'canopy',
+  'straight-stair', 'l-stair', 'u-stair', 'spiral-stair', 'ramp', 'foundation',
+  'footing', 'retaining-wall'
+]
+
+function isArchitecturalComponent(element: any): element is ArchitecturalComponent {
+  return element && typeof element === 'object' && 'kind' in element && componentKinds.includes(element.kind as ComponentKind)
+}
 
 export function selectedElement(building: Building, selection: Selection) {
   if (!selection) return null
@@ -29,6 +39,7 @@ export function selectedElement(building: Building, selection: Selection) {
       seating: level.seatingSections,
       detail: level.details,
       furniture: level.furniture,
+      component: level.components,
     }
     const element = collections[selection.kind]?.find((item) => item.id === selection.id)
     if (!element) continue
@@ -43,16 +54,31 @@ export function selectedElement(building: Building, selection: Selection) {
       points = element.polygon
       height = 'elevation' in element ? element.elevation : 0.04
     } else if ('position' in element) {
-      points = [element.position]
+      const position = element.position
+      if (position) points = [position]
       height = element.height / 2
     } else if (selection.kind === 'stair') {
       points = stairOpening(element as NonNullable<Level['stairs']>[number], building.levels)
       height = 0.1
     } else if ('start' in element && 'end' in element) {
-      points = [element.start, element.end]
+      const start = element.start
+      const end = element.end
+      if (start && end) points = [start, end]
       height =
         'height' in element ? element.height / 2 : 'startElevation' in element ? element.startElevation : 0.1
       if ('baseElevation' in element) height += element.baseElevation
+    } else if (selection.kind === 'component' && isArchitecturalComponent(element)) {
+      // Handle architectural components with position or start/end
+      if (element.position) {
+        points = [element.position]
+        height = (element.height ?? element.width ?? 1) / 2
+      } else if (element.start && element.end) {
+        points = [element.start, element.end]
+        height = (element.height ?? 1) / 2
+      } else {
+        points = [{ x: 0, z: 0 }]
+        height = 0.5
+      }
     }
     return { level, element, points, height }
   }
@@ -71,4 +97,5 @@ export type ElementChange = {
 }
 export const canRotate = (selection: Selection) =>
   !!selection && !['door', 'window', 'passage'].includes(selection.kind)
-export const canAdjustHeight = (selection: Selection) => !!selection && selection.kind !== 'stair'
+export const canAdjustHeight = (selection: Selection) =>
+  !!selection && !['stair'].includes(selection.kind)

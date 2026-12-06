@@ -45,7 +45,17 @@ export class RequestedAnalysis {
       )
       this.active.set(id, worker)
       void this.process(id, worker)
-        .catch(() => log('analysis.execution_unavailable', { jobId: id }))
+        .catch((error) => {
+          const errorCode =
+            error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+              ? error.code
+              : undefined
+          log('analysis.execution_unavailable', {
+            jobId: id,
+            errorName: error instanceof Error ? error.name : 'UnknownError',
+            ...(errorCode ? { errorCode } : {}),
+          })
+        })
         .finally(() => {
           this.active.delete(id)
           this.pump()

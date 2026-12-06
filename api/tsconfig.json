@@ -10,5 +10,5 @@
     "types": ["bun"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "client", "scripts", "tests"]
+  "include": ["src", "scripts", "tests", "../client/src"]
 }
