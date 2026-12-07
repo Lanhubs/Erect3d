@@ -17,6 +17,7 @@ export class QwenGuideProvider implements GuideProvider {
       apiKey: key,
       baseURL: baseURL || 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
       fetch: qwenFetch as any,
+      timeout: 1800000, // 30 minutes for Qwen thinking mode on complex plans
     })
   }
 

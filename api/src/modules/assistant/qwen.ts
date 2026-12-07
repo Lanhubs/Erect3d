@@ -126,6 +126,7 @@ export class QwenEditingProvider implements EditingProvider {
       apiKey: key,
       baseURL,
       fetch: customFetch as any,
+      timeout: 1800000, // 30 minutes for Qwen thinking mode on complex plans
     })
   }
 

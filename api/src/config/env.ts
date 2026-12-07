@@ -45,7 +45,7 @@ const schema = z
     QWEN_MODEL_FAST: z.string().default('qwen3.8-max'),
     QWEN_MODEL_COMPLEX: z.string().default('qwen3.8-max'),
     AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(25),
-    AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600000).default(600000),
+    AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).default(900000),
     BACHS_API_KEY: optionalText,
     BACHS_WEBHOOK_SECRET: optionalText,
     BACHS_PRODUCT_PERSONAL: optionalText,
