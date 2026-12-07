@@ -152,7 +152,7 @@ export function createQwenFetch(
           body.model.includes('qwen') &&
           body.enable_thinking === undefined
         ) {
-          body.enable_thinking = true
+          body.enable_thinking = false
           nextInit.body = JSON.stringify(body)
           const headers = new Headers(nextInit.headers)
           headers.delete('content-length')
