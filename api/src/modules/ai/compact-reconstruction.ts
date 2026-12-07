@@ -11,6 +11,7 @@ import { compactGenerationSchema } from './compact-schema'
 import { classifyStrokes, confirmedSourceSymbols } from './stroke-classification'
 import { labelReadingWire, canonicalLabelReadings } from './label-wire'
 import { isMeasuredWall } from './measurement-reference'
+import { ProviderFailure } from './provider'
 const coord = z.number().min(0).max(1),
   point = z.tuple([coord, coord]),
   points = z.array(point).min(1).max(1024)
@@ -157,7 +158,13 @@ function keptVectorWalls(refs: string[] | undefined, measurements: Candidate[]):
     .map((item) => ({ ...item, confidence: 0.8, needsReview: true as const }))
 }
 export function expandReconstruction(value: unknown, measurements: Candidate[] = []) {
-  const parsed = compactReconstruction.parse(value)
+  const parsed = compactReconstruction.safeParse(value)
+  if (!parsed.success) {
+    console.log('[AI_SCHEMA_MISMATCH] Raw Qwen response:', value)
+    console.log('[AI_SCHEMA_MISMATCH] Schema issues:', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`).join(', '))
+    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`).slice(0, 20))
+  }
+  const parsedResult = parsed.data
   const candidate = (
     item: z.infer<typeof compactReconstruction>['walls'][number],
     kind: Candidate['kind'],
@@ -172,7 +179,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     needsReview: true,
   })
   const measured = measurements.filter(isMeasuredWall)
-  const { labels, selected } = classifyStrokes(parsed, measured.length)
+  const { labels, selected } = classifyStrokes(parsedResult, measured.length)
   const references = selected.map((ref) => {
     const wall = measured[ref]
     if (!wall) throw new Error('Unknown measured wall reference')
@@ -185,32 +192,32 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
   })
   const candidates = [
     ...references,
-    ...keptVectorWalls(parsed.vectorRefs, measurements),
-    ...confirmedSourceSymbols(parsed.detailRefs, measurements),
-    ...(parsed.boundaries || []).map((item) => candidate(item, 'architectural-boundary')),
-    ...parsed.walls.map((item) => candidate(item, 'wall')),
+    ...keptVectorWalls(parsedResult.vectorRefs, measurements),
+    ...confirmedSourceSymbols(parsedResult.detailRefs, measurements),
+    ...(parsedResult.boundaries || []).map((item) => candidate(item, 'architectural-boundary')),
+    ...parsedResult.walls.map((item) => candidate(item, 'wall')),
     ...[
-      ...parsed.openings,
-      ...(parsed.windows || []).map((item) => ({ ...item, kind: 'window' as const })),
+      ...parsedResult.openings,
+      ...(parsedResult.windows || []).map((item) => ({ ...item, kind: 'window' as const })),
     ].map(({ wallRef, ...item }) => {
       const wallId = wallRef === undefined ? item.wallId : measured[wallRef]?.id
       if (wallRef !== undefined && !wallId) throw new Error('Unknown opening host reference')
       const hosted = { ...item, wallId }
       return candidate(hosted, item.kind)
     }),
-    ...parsed.columns.map((item) => candidate(item, 'column')),
-    ...parsed.stairs.map((item) => candidate(item, 'stair')),
-    ...parsed.rooms.map(({ name, ...item }) => ({ ...candidate(item, 'room'), label: name })),
-    ...parsed.fixtures.map(({ type, ...item }) => ({ ...candidate(item, 'furniture'), furnitureType: type })),
+    ...parsedResult.columns.map((item) => candidate(item, 'column')),
+    ...parsedResult.stairs.map((item) => candidate(item, 'stair')),
+    ...parsedResult.rooms.map(({ name, ...item }) => ({ ...candidate(item, 'room'), label: name })),
+    ...parsedResult.fixtures.map(({ type, ...item }) => ({ ...candidate(item, 'furniture'), furnitureType: type })),
   ]
   return intelligenceSchema.parse({
     coordinatesVersion: 1,
     coordinateSystem: 'normalized-image-top-left',
     candidates,
-    labelReadings: canonicalLabelReadings(parsed.labelReadings),
-    warnings: parsed.warnings,
-    vision: parsed.vision,
-    architecturalRequirements: parsed.architecturalRequirements,
+    labelReadings: canonicalLabelReadings(parsedResult.labelReadings),
+    warnings: parsedResult.warnings,
+    vision: parsedResult.vision,
+    architecturalRequirements: parsedResult.architecturalRequirements,
     dispositions: labels.map((label, ref) => ({
       candidateId: measured[ref].id,
       decision: label === '1' ? 'confirm' : label === '0' ? 'reject' : 'defer',
@@ -222,22 +229,22 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
             : 'Source stroke is ambiguous',
     })),
     understanding: {
-      buildingType: parsed.buildingType,
-      footprint: parsed.footprint.map(imagePoint),
-      conventions: parsed.conventions || [],
-      circulation: parsed.circulation || [],
-      uncertainties: parsed.warnings.slice(0, 20),
-      ...(parsed.ambiguities ? { ambiguities: parsed.ambiguities } : {}),
-      ...(parsed.levelHeights ? { levelHeights: parsed.levelHeights } : {}),
-      ...(parsed.roof ? { roofIntent: parsed.roof } : {}),
-      scale: parsed.scale
+      buildingType: parsedResult.buildingType,
+      footprint: parsedResult.footprint.map(imagePoint),
+      conventions: parsedResult.conventions || [],
+      circulation: parsedResult.circulation || [],
+      uncertainties: parsedResult.warnings.slice(0, 20),
+      ...(parsedResult.ambiguities ? { ambiguities: parsedResult.ambiguities } : {}),
+      ...(parsedResult.levelHeights ? { levelHeights: parsedResult.levelHeights } : {}),
+      ...(parsedResult.roof ? { roofIntent: parsedResult.roof } : {}),
+      scale: parsedResult.scale
         ? {
-            ...parsed.scale,
-            origin: /standard|regulation|typical|fiba/i.test(parsed.scale.evidence)
+            ...parsedResult.scale,
+            origin: /standard|regulation|typical|fiba/i.test(parsedResult.scale.evidence)
               ? 'inferred'
-              : parsed.scale.origin,
-            a: imagePoint(parsed.scale.a),
-            b: imagePoint(parsed.scale.b),
+              : parsedResult.scale.origin,
+            a: imagePoint(parsedResult.scale.a),
+            b: imagePoint(parsedResult.scale.b),
           }
         : undefined,
     },
