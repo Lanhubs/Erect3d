@@ -4,6 +4,7 @@ import type { CloudSession } from './useCloudProject'
 import { downloadDocument } from './changes'
 import { useProject } from '../state/project'
 import { activeLevel } from '../domain/types'
+import { AiCreditsBadge } from './AiCreditsBadge'
 import './workspaceDock.css'
 const labels = {
   saved: 'Synced',
@@ -139,11 +140,13 @@ export function WorkspaceDock({
               Export JSON
             </button>
           </details>
+          <AiCreditsBadge />
           {session.secondary && (
             <button onClick={() => window.location.reload()}>Try editing in this tab</button>
           )}
         </div>
       </details>
+      <AiCreditsBadge compact />
       <button
         className="cloud-tools-trigger"
         aria-expanded={toolsOpen}

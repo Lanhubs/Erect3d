@@ -16,16 +16,12 @@ export function renderedFeatureIds(project: Project) {
   return renderedIds
 }
 
-export function renderedFeatureInventory(
-  entries: FeatureInventoryEntry[],
-  renderedIds: Set<string>,
-) {
+export function renderedFeatureInventory(entries: FeatureInventoryEntry[], renderedIds: Set<string>) {
   return entries.map((entry) => {
     const hasGeneratedGeometry = entry.generatedEntityIds.length
       ? entry.generatedEntityIds.every((id) => renderedIds.has(id))
       : Boolean(entry.candidateId && renderedIds.has(entry.candidateId))
-    return hasGeneratedGeometry &&
-      !['detected', 'needs-review', 'unsupported'].includes(entry.status)
+    return hasGeneratedGeometry && !['detected', 'needs-review', 'unsupported'].includes(entry.status)
       ? { ...entry, status: 'rendered' as const }
       : entry
   })

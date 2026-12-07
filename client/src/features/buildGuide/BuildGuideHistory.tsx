@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BillingUpgradeLink } from '../../cloud/BillingUpgradeLink'
 import { api } from '../../cloud/api'
 import type { BuildPlan, Estimate } from '../../buildGuide/types'
 
@@ -86,7 +87,12 @@ export function BuildGuideHistory({
           </label>
         )}
       </div>
-      {status && <p className="build-guide-note">{status}</p>}
+      {status && (
+        <p className="build-guide-note">
+          {status}
+          <BillingUpgradeLink message={status} />
+        </p>
+      )}
     </div>
   )
 }

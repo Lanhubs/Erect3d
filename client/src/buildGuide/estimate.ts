@@ -53,9 +53,7 @@ export function buildEstimate(input: EstimateInput): Estimate {
         ...(level.sourceId ? { sourceId: level.sourceId } : {}),
         name: level.name.trim() || `Floor ${index + 1}`,
         elevation: level.elevation,
-        ...(level.floorToFloorHeight !== undefined
-          ? { floorToFloorHeight: level.floorToFloorHeight }
-          : {}),
+        ...(level.floorToFloorHeight !== undefined ? { floorToFloorHeight: level.floorToFloorHeight } : {}),
         roomArea: rooms.reduce((sum, room) => sum + room.area, 0),
         rooms,
         walls: level.walls.length,

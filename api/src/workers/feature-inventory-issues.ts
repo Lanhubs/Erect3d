@@ -6,7 +6,8 @@ export function featureInventoryIssues(entries: FeatureInventoryEntry[]): ModelQ
   const unresolved = entries
     .filter(
       (entry) =>
-        (entry.modelCoverage === 'missing' || entry.modelCoverage === 'ambiguous') ||
+        entry.modelCoverage === 'missing' ||
+        entry.modelCoverage === 'ambiguous' ||
         (entry.status === 'needs-review' &&
           (entry.category === 'stair' ||
             entry.category === 'architectural-boundary' ||
@@ -38,9 +39,10 @@ export function featureInventoryIssues(entries: FeatureInventoryEntry[]): ModelQ
   const uncoveredReviews = outdoorLabels
     .filter(
       (label) =>
-        !overheadSystems.some((system) =>
-          system.relatedFeatureIds.some((id) => label.relatedFeatureIds.includes(id)) ||
-          spatiallyRelated(system.sourceBounds, label.sourceBounds),
+        !overheadSystems.some(
+          (system) =>
+            system.relatedFeatureIds.some((id) => label.relatedFeatureIds.includes(id)) ||
+            spatiallyRelated(system.sourceBounds, label.sourceBounds),
         ),
     )
     .map((entry) => ({

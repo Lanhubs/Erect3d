@@ -41,33 +41,33 @@ Respond plainly and briefly. Do not expose internal entity IDs, enum keys, tool 
 export class QwenEditingProvider implements EditingProvider {
   private client: OpenAI
 
-  constructor(key: string, baseURL?: string) {
+  constructor(key: string, baseURLOrTransport?: string | ((...args: any[]) => Promise<Response>)) {
+    const customFetch = typeof baseURLOrTransport === 'function' ? baseURLOrTransport : qwenFetch
+    const baseURL =
+      typeof baseURLOrTransport === 'string' && baseURLOrTransport
+        ? baseURLOrTransport
+        : 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1'
     this.client = new OpenAI({
       apiKey: key,
-      baseURL: baseURL || 'https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1',
-      httpAgent: qwenFetch as any,
+      baseURL,
+      fetch: customFetch as any,
     })
   }
 
-  async next(
-    model: string,
-    history: Content[],
-    tools: any[],
-    signal: AbortSignal,
-  ): Promise<AgentReply> {
+  async next(model: string, history: Content[], tools: any[], signal: AbortSignal): Promise<AgentReply> {
     try {
-      const response = await this.client.chat.completions.create({
-        model,
-        messages: [
-          { role: 'system', content: editingInstructions },
-          ...history,
-        ] as any,
-        tools: tools.map((t) => ({ type: 'function', function: t })),
-        tool_choice: 'auto',
-        temperature: 0,
-        max_tokens: 32768,
-        stream: false,
-      }, { signal })
+      const response = await this.client.chat.completions.create(
+        {
+          model,
+          messages: [{ role: 'system', content: editingInstructions }, ...history] as any,
+          tools: tools.map((t) => ({ type: 'function', function: t })),
+          tool_choice: 'auto',
+          temperature: 0,
+          max_tokens: 32768,
+          stream: false,
+        },
+        { signal },
+      )
 
       const message = response.choices[0]?.message
       if (response.choices[0]?.finish_reason === 'length')

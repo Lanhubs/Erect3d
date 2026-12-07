@@ -280,7 +280,7 @@ export function SourcePanel({
     if (!reconstructRequest || startedRequest.current === reconstructRequest) return
     startedRequest.current = reconstructRequest
     if (!available || !aiAvailable) {
-      const message = 'Reconstruction needs private storage and a configured Gemini provider.'
+      const message = 'Plan reconstruction is temporarily unavailable right now. Please try again shortly.'
       setError(message)
       reconstructionUpdate(context, { status: 'failed', job_status: 'failed' }, undefined, message)
       return
@@ -297,7 +297,7 @@ export function SourcePanel({
             {assetId ? 'Linked to private storage' : 'Only cached on this device'}
           </p>
           {!available && (
-            <p>Private storage is not configured. Local imports and local interpretation remain available.</p>
+            <p>Cloud storage is unavailable right now. Local imports and editing remain available.</p>
           )}
           <details>
             <summary>Source storage</summary>
@@ -445,7 +445,7 @@ export function SourcePanel({
             </label>
           </details>
           <small>
-            Reconstruction sends the plan and any chosen design reference to the configured Gemini provider.
+            Reconstruction sends the plan and any chosen design reference for cloud interpretation.
           </small>
           {analysisId && (
             <details>

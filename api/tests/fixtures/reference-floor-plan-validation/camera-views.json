@@ -5,77 +5,49 @@
     {
       "id": "overall-exterior",
       "targetSourceEvidenceId": null,
-      "offsetInModelSpans": [
-        0.82,
-        0.68,
-        1
-      ],
+      "offsetInModelSpans": [0.82, 0.68, 1],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     },
     {
       "id": "deck-overhead",
       "targetSourceEvidenceId": "source_text_21",
-      "offsetInModelSpans": [
-        0.5,
-        0.35,
-        1
-      ],
+      "offsetInModelSpans": [0.5, 0.35, 1],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     },
     {
       "id": "upper-right-stair",
       "targetSourceEvidenceId": "cv_detail_0",
-      "offsetInModelSpans": [
-        0.8,
-        0.55,
-        0.8
-      ],
+      "offsetInModelSpans": [0.8, 0.55, 0.8],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     },
     {
       "id": "roof-wall-relationships",
       "targetSourceEvidenceId": null,
-      "offsetInModelSpans": [
-        0.62,
-        0.69,
-        0.65
-      ],
+      "offsetInModelSpans": [0.62, 0.69, 0.65],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     },
     {
       "id": "interior-spaces",
       "targetSourceEvidenceId": "source_text_18",
-      "offsetInModelSpans": [
-        0.5,
-        0.35,
-        0.65
-      ],
+      "offsetInModelSpans": [0.5, 0.35, 0.65],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     },
     {
       "id": "exterior-entrances",
       "targetSourceEvidenceId": "source_text_26",
-      "offsetInModelSpans": [
-        -0.5,
-        0.25,
-        0.65
-      ],
+      "offsetInModelSpans": [-0.5, 0.25, 0.65],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     },
     {
       "id": "multi-level-transitions",
       "targetSourceEvidenceId": "source_text_10",
-      "offsetInModelSpans": [
-        0.7,
-        0.65,
-        0.7
-      ],
+      "offsetInModelSpans": [0.7, 0.65, 0.7],
       "positionRule": "target model-space feature center plus offsetInModelSpans multiplied by model bounds span",
       "requiresGeneratedModel": true
     }

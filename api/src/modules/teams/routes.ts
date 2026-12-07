@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
+import type { Config } from '../../config/env'
 import type { Database } from '../../db/connection'
 import type { ApiEnv } from '../../middleware/types'
 import { body, param, parse } from '../../contracts/http'
@@ -11,9 +12,9 @@ import { audit } from '../audit/service'
 import { invitationRoutes } from './invitations'
 
 const memberRole = z.enum(['EDITOR', 'REVIEWER', 'CLIENT', 'VIEWER'])
-export function teamRoutes(db: Database) {
+export function teamRoutes(db: Database, config?: Config) {
   const routes = new Hono<ApiEnv>()
-  routes.route('/', invitationRoutes(db))
+  routes.route('/', invitationRoutes(db, config))
   routes.get('/', async (context) => {
     const actor = context.get('actor'),
       query = parse(pagination, context.req.query())

@@ -38,7 +38,11 @@ export async function reviewFeatureLifecycle(input: {
   const review = { operationId: crypto.randomUUID(), baseRevision: 0, candidateIds: ['wall-evidence'] },
     featureReviews = [
       { featureId: feature.id, decision: 'confirm' },
-      { featureId: overheadFeature.id, decision: 'modify', note: 'Keep it unresolved until its extent is reviewed.' },
+      {
+        featureId: overheadFeature.id,
+        decision: 'modify',
+        note: 'Keep it unresolved until its extent is reviewed.',
+      },
     ]
   const preview = await request(app, owner, `/analysis/${analysisId}/preview`, 'POST', {
     ...review,
@@ -73,6 +77,8 @@ export async function reviewFeatureLifecycle(input: {
       note: 'Keep it unresolved until its extent is reviewed.',
     },
   ])
-  expect((await request(app, owner, `/analysis/${analysisId}/accept`, 'POST', { ...review, featureReviews })).status)
-    .toBe(200)
+  expect(
+    (await request(app, owner, `/analysis/${analysisId}/accept`, 'POST', { ...review, featureReviews }))
+      .status,
+  ).toBe(200)
 }

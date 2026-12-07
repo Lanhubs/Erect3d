@@ -163,5 +163,48 @@ export async function validatedReconstruction(
     proposal = alignOpeningHosts(await sourceEnvelope(proposal, source.bytes), source.width, source.height)
     quality = inspectReconstruction(project, input, job.id, proposal, dimensions)
   }
+  if (quality.status === 'blocked') {
+    const invalidHostIds = new Set(
+      quality.issues
+        .filter((issue) => issue.code === 'INVALID_HOST' && issue.candidateId)
+        .map((issue) => issue.candidateId!),
+    )
+    if (invalidHostIds.size) {
+      let demoted = false
+      proposal = {
+        ...proposal,
+        candidates: proposal.candidates.map((candidate) => {
+          if (
+            !invalidHostIds.has(candidate.id) ||
+            candidate.targetId ||
+            !['door', 'window', 'passage'].includes(candidate.kind)
+          )
+            return candidate
+          demoted = true
+          const { wallId: _wallId, ...rest } = candidate
+          return {
+            ...rest,
+            kind: 'unknown' as const,
+            confidence: Math.min(candidate.confidence, 0.35),
+            needsReview: true,
+            uncertainties: [
+              ...candidate.uncertainties,
+              'Opening host could not be established after repair; retained as reviewable evidence.',
+            ].slice(0, 20),
+          }
+        }),
+      }
+      if (demoted) {
+        proposal = {
+          ...proposal,
+          warnings: [
+            ...proposal.warnings,
+            'An opening without a valid host wall remains reviewable evidence; it was not erected without a host.',
+          ].slice(0, 100),
+        }
+        quality = inspectReconstruction(project, input, job.id, proposal, dimensions)
+      }
+    }
+  }
   return { proposal, quality }
 }

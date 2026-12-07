@@ -8,10 +8,7 @@ import { useAccount } from './account'
 
 function isBachsCheckoutUrl(value: string) {
   const url = new URL(value)
-  return (
-    url.protocol === 'https:' &&
-    (url.hostname === 'bachs.io' || url.hostname.endsWith('.bachs.io'))
-  )
+  return url.protocol === 'https:' && (url.hostname === 'bachs.io' || url.hostname.endsWith('.bachs.io'))
 }
 
 export function SubscriptionCheckout({
@@ -86,11 +83,18 @@ export function SubscriptionCheckout({
           <LoadingState compact label="Checking your account" />
         ) : !user ? (
           <>
-            <p>Sign in or create an account to continue. You will review the order with BACHS before payment.</p>
+            <p>
+              Sign in or create an account to continue. You will review the order with BACHS before payment.
+            </p>
             <AccountPanel />
           </>
         ) : (
-          <button type="button" className="primary" disabled={busy || !plan} onClick={() => void beginCheckout()}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || !plan}
+            onClick={() => void beginCheckout()}
+          >
             {busy ? 'Connecting to BACHS…' : `Continue to BACHS checkout`}
           </button>
         )}

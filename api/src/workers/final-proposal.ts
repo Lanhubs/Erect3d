@@ -4,6 +4,8 @@ import { reconcile } from '../modules/ai/reconcile'
 import { classifiedMeasurements } from './source-measurements'
 import { alignOpeningHosts } from './opening-hosts'
 import { sourceEnvelope } from './source-envelope'
+import { implyMissingDoors } from './imply-doors'
+import { implyRoomFurniture } from './imply-furniture'
 
 export async function buildFinalProposal({
   input,
@@ -52,11 +54,16 @@ export async function buildFinalProposal({
         ),
       }
     : enhanceProposal(reconciled, input.context?.candidates || [])
-  if (backend && rebuilding)
+  if (backend && rebuilding) {
     proposal = alignOpeningHosts(
       await sourceEnvelope(proposal, bytes),
       asset.metadata.width,
       asset.metadata.height,
     )
+    proposal = implyMissingDoors(proposal, asset.metadata.width, asset.metadata.height, metresPerPixel)
+    if (['full', 'furniture', 'fixtures'].includes(input.options.mode)) {
+      proposal = implyRoomFurniture(proposal, asset.metadata.width, asset.metadata.height, metresPerPixel)
+    }
+  }
   return proposal
 }

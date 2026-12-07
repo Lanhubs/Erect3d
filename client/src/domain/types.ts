@@ -162,12 +162,7 @@ export type ColumnProfile =
   | 'hollow-square'
   | 'hollow-circular'
 
-export type FoundationType =
-  | 'strip'
-  | 'pad'
-  | 'raft'
-  | 'pile-cap'
-  | 'pier'
+export type FoundationType = 'strip' | 'pad' | 'raft' | 'pile-cap' | 'pier'
 
 export type ComponentKind =
   // Structural
@@ -224,13 +219,7 @@ export type ComponentMaterial =
   | 'stone'
   | 'composite'
 
-export type AttachmentType =
-  | 'fixed'
-  | 'pinned'
-  | 'roller'
-  | 'welded'
-  | 'bolted'
-  | 'none'
+export type AttachmentType = 'fixed' | 'pinned' | 'roller' | 'welded' | 'bolted' | 'none'
 
 export type ComponentRelationship = {
   targetId: string

@@ -170,3 +170,50 @@ test('sparse repairs retain independent OCR inventory and untouched label mappin
       .sourceText,
   ).toBeUndefined()
 })
+test('space readings referencing inventory sf_* IDs resolve to matching room_* candidates without false misnamed errors', () => {
+  const proposal = source()
+  proposal.candidates = [
+    {
+      ...proposal.candidates[0],
+      id: 'room_wic',
+      label: 'WIC',
+      points: [
+        { x: 0.4, y: 0.4 },
+        { x: 0.6, y: 0.4 },
+        { x: 0.6, y: 0.6 },
+        { x: 0.4, y: 0.6 },
+      ],
+    },
+  ]
+  proposal.sourceText!.items = [
+    {
+      id: 'lbl_wic',
+      text: 'WIC',
+      bounds: { x: 0.48, y: 0.48, width: 0.04, height: 0.02 },
+      confidence: 0.95,
+    },
+    {
+      id: 'lbl_lc',
+      text: 'L.C.',
+      bounds: { x: 0.42, y: 0.42, width: 0.03, height: 0.02 },
+      confidence: 0.9,
+    },
+  ]
+  proposal.labelReadings = [
+    {
+      sourceId: 'lbl_wic',
+      role: 'space',
+      reading: 'WIC',
+      candidateIds: ['sf_wic'],
+      reason: 'Walk-in closet',
+    },
+    {
+      sourceId: 'lbl_lc',
+      role: 'space',
+      reading: 'L.C.',
+      candidateIds: ['sf_wic'],
+      reason: 'Linen closet inside WIC',
+    },
+  ]
+  expect(labelCoverage(proposal)).toEqual([])
+})

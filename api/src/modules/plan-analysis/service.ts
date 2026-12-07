@@ -12,7 +12,7 @@ import { promptVersion } from '../ai/qwen'
 import { loadDocument } from '../projects/documents'
 import { captureContext } from './model-context'
 import { isRasterMime } from '../../../../client/src/domain/sourceMime'
-import { billingEnforced, reserveOperationCredit } from '../billing/credits'
+import { billingEnforced, enforceDailyLimitIfUnbilled, reserveOperationCredit } from '../billing/credits'
 
 export async function requestAnalysis(
   db: Database,
@@ -134,14 +134,9 @@ export async function requestAnalysis(
       WHERE a.project_id=${projectId} AND a.cache_key=${cacheKey} AND j.status IN ('queued','running','completed')
       AND a.status IN ('pending','ready') AND (a.status<>'ready' OR a.result->'quality'->>'status' IS DISTINCT FROM 'blocked') ORDER BY a.created_at DESC LIMIT 1`
     if (cached) return { analysisId: cached.id, cached: true }
-    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`ai-quota:${actor.id}`},0))`
-    const [usage] =
-      await tx`SELECT count(*)::int AS count FROM ai_usage WHERE actor_id=${actor.id} AND created_at>now()-interval '24 hours'`
-    if (usage.count >= config.AI_DAILY_LIMIT)
-      throw new ApiError(429, 'AI_QUOTA', 'Your daily cloud analysis allowance is used')
+    await enforceDailyLimitIfUnbilled(tx, config, actor.id, 'Your daily cloud analysis allowance is used')
     const id = await enqueue(tx, actor, projectId, 'plan.analyze', payload, requestId)
-    if (billingEnforced(config))
-      await reserveOperationCredit(tx, actor.id, 'interpret', 'job', id)
+    if (billingEnforced(config)) await reserveOperationCredit(tx, actor.id, 'interpret', 'job', id)
     if (
       input.options.engine === 'backend' &&
       input.options.purpose === 'rebuild' &&

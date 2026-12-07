@@ -21,9 +21,9 @@ test('empty output and provider failures are readable and cannot look like a com
   expect(
     analysisStatus({ status: 'failed', job_status: 'failed', failure_code: 'AI_NO_STRUCTURE' }),
   ).toContain('No building was generated')
-  expect(
-    analysisStatus({ status: 'failed', job_status: 'failed', failure_code: 'AI_AUTH_FAILED' }),
-  ).toContain('API key')
+  const auth = analysisStatus({ status: 'failed', job_status: 'failed', failure_code: 'AI_AUTH_FAILED' })
+  expect(auth).toContain('authenticate')
+  expect(auth).not.toMatch(/API key|Gemini|not configured/i)
   expect(analysisStatus({ status: 'pending', job_status: 'queued', failure_code: 'AI_NETWORK' })).toContain(
     'Retrying',
   )

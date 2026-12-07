@@ -83,8 +83,7 @@ export async function readPlanEvidence(
       ? {
           report: {
             ...measurements.report,
-            candidateEvidenceOmitted:
-              (measurements.report.candidateEvidenceOmitted || 0) + omittedByMerge,
+            candidateEvidenceOmitted: (measurements.report.candidateEvidenceOmitted || 0) + omittedByMerge,
           },
         }
       : {}),

@@ -95,10 +95,7 @@ test('provider diagnostics classify errors without returning credentials, prompt
 test('empty and truncated responses cannot become completed proposals', async () => {
   for (const [response, code] of [
     [{ choices: [] }, 'AI_RESPONSE_EMPTY'],
-    [
-      { choices: [{ finish_reason: 'length', message: { content: 'Partial' } }] },
-      'AI_RESPONSE_LIMIT',
-    ],
+    [{ choices: [{ finish_reason: 'length', message: { content: 'Partial' } }] }, 'AI_RESPONSE_LIMIT'],
   ] as const) {
     const provider = new QwenEditingProvider('fake-test-key', (async () =>
       Response.json(response)) as Transport)

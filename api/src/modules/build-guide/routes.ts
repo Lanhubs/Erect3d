@@ -11,7 +11,12 @@ import { enqueue } from '../../jobs/queue'
 import { loadDocument } from '../projects/documents'
 import { buildAuthoritativeGuide } from './service'
 import { getConstructionGuide, listConstructionGuides, saveConstructionGuide } from './store'
-import { billingEnforced, finalizeOperationCreditTx, reserveOperationCredit } from '../billing/credits'
+import {
+  billingEnforced,
+  enforceDailyLimitIfUnbilled,
+  finalizeOperationCreditTx,
+  reserveOperationCredit,
+} from '../billing/credits'
 import { newId } from '../../security/tokens'
 
 const guideRequest = z
@@ -96,13 +101,9 @@ export function buildGuideRoutes(services: Services) {
       input,
       async (tx) => {
         const project = await authorize(tx, actor, projectId, 'edit')
-        const [usage] =
-          await tx`SELECT count(*)::int AS count FROM ai_usage WHERE actor_id=${actor.id} AND created_at>now()-interval '24 hours'`
-        if (usage.count >= config.AI_DAILY_LIMIT)
-          throw new ApiError(429, 'AI_QUOTA', 'Your daily design allowance is used')
+        await enforceDailyLimitIfUnbilled(tx, config, actor.id, 'Your daily design allowance is used')
         const jobId = await enqueue(tx, actor, projectId, 'build.guide', input, context.get('requestId'))
-        if (billingEnforced(config))
-          await reserveOperationCredit(tx, actor.id, 'guide_ai', 'job', jobId)
+        if (billingEnforced(config)) await reserveOperationCredit(tx, actor.id, 'guide_ai', 'job', jobId)
         await tx`UPDATE jobs SET max_attempts=1 WHERE id=${jobId}`
         await tx`INSERT INTO ai_usage(actor_id,team_id,project_id,job_id,model,kind) VALUES
           (${actor.id},${project.team_id},${projectId},${jobId},${config.QWEN_MODEL_AGENT || 'qwen3.8-max'},'build.guide')`

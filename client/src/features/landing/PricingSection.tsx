@@ -124,13 +124,17 @@ export function PricingSection({
 
   return (
     <section className="pricing-section" id="pricing" aria-labelledby="pricing-heading">
-      {billingNotice && <p className="pricing-billing-notice" role="status">{billingNotice}</p>}
+      {billingNotice && (
+        <p className="pricing-billing-notice" role="status">
+          {billingNotice}
+        </p>
+      )}
       <header className="pricing-intro">
         <p className="eyebrow">PRICING</p>
         <h2 id="pricing-heading">Professional architectural design, within reach.</h2>
         <p>
-          From your first floor plan to detailed 3D visualizations and construction planning, choose the
-          tools and intelligence that match your workflow.
+          From your first floor plan to detailed 3D visualizations and construction planning, choose the tools
+          and intelligence that match your workflow.
         </p>
       </header>
 
@@ -139,8 +143,8 @@ export function PricingSection({
           <p className="eyebrow">A FIRST OPERATION, ON US</p>
           <h3 id="introductory-heading">Start with Erect3D for free.</h3>
           <p>
-            Every new account receives one complimentary AI operation. Choose between interpreting an
-            existing floor plan or creating a new one with the AI assistant.
+            Every new account receives one complimentary AI operation. Choose between interpreting an existing
+            floor plan or creating a new one with the AI assistant.
           </p>
           <p>
             After your introductory operation, you keep access to the core 2D and 3D workspace. This is a
@@ -211,8 +215,8 @@ export function PricingSection({
         <div>
           <p>
             AI credits power computationally intensive operations such as architectural interpretation,
-            AI-assisted floor-plan creation and intelligent design modifications. Your available credits
-            are visible in your account.
+            AI-assisted floor-plan creation and intelligent design modifications. Your available credits are
+            visible in your account.
           </p>
           <ul>
             <li>Credits renew according to the subscription billing cycle.</li>
@@ -237,8 +241,8 @@ export function PricingSection({
               </ul>
               {!currentUsage.billingEnforced && (
                 <p role="status">
-                  Subscription usage enforcement is disabled on this server; these balances are
-                  informational only.
+                  Subscription usage enforcement is disabled on this server; these balances are informational
+                  only.
                 </p>
               )}
             </>

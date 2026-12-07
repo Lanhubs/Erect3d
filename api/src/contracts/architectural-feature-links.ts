@@ -5,10 +5,7 @@ const outdoorCategories = ['deck', 'patio', 'balcony', 'veranda']
 
 function isOutdoorFeature(
   feature: ArchitecturalFeature,
-): feature is Extract<
-  ArchitecturalFeature,
-  { category: 'deck' | 'patio' | 'balcony' | 'veranda' }
-> {
+): feature is Extract<ArchitecturalFeature, { category: 'deck' | 'patio' | 'balcony' | 'veranda' }> {
   return (
     feature.category === 'deck' ||
     feature.category === 'patio' ||
@@ -17,12 +14,7 @@ function isOutdoorFeature(
   )
 }
 
-function issue(
-  context: z.RefinementCtx,
-  index: number,
-  path: (string | number)[],
-  message: string,
-) {
+function issue(context: z.RefinementCtx, index: number, path: (string | number)[], message: string) {
   context.addIssue({ code: 'custom', path: [index, ...path], message })
 }
 
@@ -53,7 +45,12 @@ export function validateFeatureLinks(features: ArchitecturalFeature[], context: 
     ].filter((reference): reference is string => Boolean(reference))
     for (const reference of references)
       if (reference === feature.id || !knownIds.has(reference))
-        issue(context, index, [], `Feature relationship points to an unknown architectural feature: ${reference}`)
+        issue(
+          context,
+          index,
+          [],
+          `Feature relationship points to an unknown architectural feature: ${reference}`,
+        )
 
     if (
       feature.associatedSpaceFeatureId &&
@@ -71,9 +68,7 @@ export function validateFeatureLinks(features: ArchitecturalFeature[], context: 
     if (
       feature.category === 'overhead-cover' &&
       feature.overhead.exteriorSpaceFeatureId &&
-      !outdoorCategories.includes(
-        byId.get(feature.overhead.exteriorSpaceFeatureId)?.category || '',
-      )
+      !outdoorCategories.includes(byId.get(feature.overhead.exteriorSpaceFeatureId)?.category || '')
     )
       issue(
         context,

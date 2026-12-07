@@ -36,16 +36,21 @@ export function createServices(
         ? new PrivateR2(config)
         : undefined)
   const provider =
-    overrides.provider || (config.DASHSCOPE_API_KEY ? new QwenProvider(config.DASHSCOPE_API_KEY) : undefined)
+    overrides.provider ||
+    (config.DASHSCOPE_API_KEY
+      ? new QwenProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
+      : undefined)
   const editingProvider =
     overrides.editingProvider ||
-    (config.DASHSCOPE_API_KEY ? new QwenEditingProvider(config.DASHSCOPE_API_KEY) : undefined)
+    (config.DASHSCOPE_API_KEY
+      ? new QwenEditingProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
+      : undefined)
   // The build guide's AI layer is opt-in per deployment (GUIDE_AI_ENABLED) so a
   // borrowed key can never be spent by accident.
   const guideProvider =
     overrides.guideProvider ||
     (config.DASHSCOPE_API_KEY && config.GUIDE_AI_ENABLED === 'true'
-      ? new QwenGuideProvider(config.DASHSCOPE_API_KEY)
+      ? new QwenGuideProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
       : undefined)
   const telemetry =
     overrides.telemetry ||

@@ -37,12 +37,7 @@ const workflow = [
   },
 ]
 
-export function LandingPage({
-  projects,
-  onStartDesigning,
-  onOpenWorkspace,
-  onChoosePlan,
-}: LandingPageProps) {
+export function LandingPage({ projects, onStartDesigning, onOpenWorkspace, onChoosePlan }: LandingPageProps) {
   const hasProjects = projects.length > 0
 
   return (

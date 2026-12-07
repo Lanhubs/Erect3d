@@ -68,6 +68,24 @@ test('missing AI scale uses the building and consistent door evidence, independe
       800,
     ).calibration,
   ).toEqual({ ...input.calibration, method: 'manual' })
+
+  const echoedAuto = {
+    ...proposal,
+    understanding: {
+      buildingType: 'house' as const,
+      footprint: [],
+      scale: {
+        a: { x: 0, y: 0 },
+        b: { x: 1, y: 0 },
+        knownMetres: 12,
+        origin: 'annotated' as const,
+        evidence: 'Calibration based on image width 1000px = 12m provided in context.',
+      },
+      levels: 1,
+      assumptions: [],
+    },
+  }
+  expect(reconstructionScale(input, echoedAuto, 1000, 800).calibration.basis).toBe('door-symbols')
 })
 test('native wall bands suppress only fully covered edge evidence, preserving extensions and nearby partitions', () => {
   const walls = [{ x1: 20, y1: 50, x2: 120, y2: 50, thicknessPixels: 8 }]

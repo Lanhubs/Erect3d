@@ -56,6 +56,17 @@
   width: 26px;
   height: 26px;
 }
+.loading-state.fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--control-surface, #fcfbf8);
+  z-index: 20;
+}
 .renderer-loading {
   position: absolute;
   inset: 0;

@@ -4,13 +4,30 @@ import { atWall } from '../geometry/math'
 import { stairOpening } from '../geometry/stairs'
 
 const componentKinds: ComponentKind[] = [
-  'beam', 'column', 'lintel', 'parapet', 'cantilever', 'balcony', 'canopy',
-  'straight-stair', 'l-stair', 'u-stair', 'spiral-stair', 'ramp', 'foundation',
-  'footing', 'retaining-wall'
+  'beam',
+  'column',
+  'lintel',
+  'parapet',
+  'cantilever',
+  'balcony',
+  'canopy',
+  'straight-stair',
+  'l-stair',
+  'u-stair',
+  'spiral-stair',
+  'ramp',
+  'foundation',
+  'footing',
+  'retaining-wall',
 ]
 
 function isArchitecturalComponent(element: any): element is ArchitecturalComponent {
-  return element && typeof element === 'object' && 'kind' in element && componentKinds.includes(element.kind as ComponentKind)
+  return (
+    element &&
+    typeof element === 'object' &&
+    'kind' in element &&
+    componentKinds.includes(element.kind as ComponentKind)
+  )
 }
 
 export function selectedElement(building: Building, selection: Selection) {
@@ -97,5 +114,4 @@ export type ElementChange = {
 }
 export const canRotate = (selection: Selection) =>
   !!selection && !['door', 'window', 'passage'].includes(selection.kind)
-export const canAdjustHeight = (selection: Selection) =>
-  !!selection && !['stair'].includes(selection.kind)
+export const canAdjustHeight = (selection: Selection) => !!selection && !['stair'].includes(selection.kind)

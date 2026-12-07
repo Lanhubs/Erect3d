@@ -46,6 +46,41 @@ export const billingEnforced = (config: Config) =>
   config.BILLING_ENFORCED === 'true' ||
   (config.BILLING_ENFORCED !== 'false' && (config.NODE_ENV === 'production' || Boolean(config.BACHS_API_KEY)))
 
+export async function requireActiveSubscription(tx: Database, config: Config, userId: string) {
+  if (!billingEnforced(config)) return
+  const [sub] =
+    await tx`SELECT 1 FROM subscriptions WHERE user_id=${userId} AND status='active' AND (current_period_end IS NULL OR current_period_end > now()) LIMIT 1`
+  if (!sub) {
+    throw new ApiError(
+      402,
+      'SUBSCRIPTION_REQUIRED',
+      'An active Personal (₦5,000/mo), Plus (₦9,500/mo), or Professional (₦15,000/mo) subscription is required to invite collaborators.',
+    )
+  }
+}
+
+/**
+ * Paid/credited users spend their credit balance at any pace without an arbitrary daily cap.
+ * The daily limit applies only when billing is off and the user has no active subscription or credits.
+ */
+export async function enforceDailyLimitIfUnbilled(
+  tx: Database,
+  config: Config,
+  userId: string,
+  message: string,
+) {
+  if (billingEnforced(config)) return
+  const [account] =
+    await tx`SELECT ai_credits_available, guide_credits_available FROM credit_accounts WHERE user_id=${userId}`
+  if ((account?.ai_credits_available ?? 0) > 0 || (account?.guide_credits_available ?? 0) > 0) return
+  const [sub] = await tx`SELECT 1 FROM subscriptions WHERE user_id=${userId} AND status='active' LIMIT 1`
+  if (sub) return
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`ai-quota:${userId}`},0))`
+  const [usage] =
+    await tx`SELECT count(*)::int AS count FROM ai_usage WHERE actor_id=${userId} AND created_at>now()-interval '24 hours'`
+  if (usage.count >= config.AI_DAILY_LIMIT) throw new ApiError(429, 'AI_QUOTA', message)
+}
+
 export async function ensureBillingRecords(db: Database, userId: string) {
   await db`INSERT INTO introductory_entitlements(user_id) VALUES (${userId}) ON CONFLICT(user_id) DO NOTHING`
   await db`INSERT INTO credit_accounts(user_id) VALUES (${userId}) ON CONFLICT(user_id) DO NOTHING`

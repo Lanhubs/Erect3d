@@ -38,9 +38,7 @@ export async function measureSource(bytes: Uint8Array, region?: SourceRegion) {
   const ink = neutralInk(data, info.width, info.height),
     pixels = ink.pixels
   const preprocessedImage =
-    ink.suppressed > 0 && !region
-      ? await makePreprocessedImage(pixels, info.width, info.height)
-      : undefined
+    ink.suppressed > 0 && !region ? await makePreprocessedImage(pixels, info.width, info.height) : undefined
   const result = await analyzePlan(pixels, info.width, info.height)
   const point = (x: number, y: number) => ({
     x: Math.max(0, Math.min(1, (left + x) / sourceWidth)),

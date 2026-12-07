@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { uid, type ArchitecturalComponent, type ComponentKind, type Level, type Selection } from '../../domain/types'
+import {
+  uid,
+  type ArchitecturalComponent,
+  type ComponentKind,
+  type Level,
+  type Selection,
+} from '../../domain/types'
 import { useProject } from '../../state/project'
 import { ComponentCategories, ComponentLabels, ComponentIcons } from '../../geometry/archComponents'
 
@@ -56,28 +62,83 @@ export function ComponentLibraryPanel({
     // Set defaults based on kind
     switch (kind) {
       case 'beam':
-        component = { ...component, length: 5, width: 0.2, height: 0.3, profile: 'rectangular', material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          length: 5,
+          width: 0.2,
+          height: 0.3,
+          profile: 'rectangular',
+          material: 'reinforced-concrete',
+        }
         break
       case 'column':
-        component = { ...component, end: undefined, position: start, width: 0.3, depth: 0.3, height: 3, profile: 'rectangular', material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          end: undefined,
+          position: start,
+          width: 0.3,
+          depth: 0.3,
+          height: 3,
+          profile: 'rectangular',
+          material: 'reinforced-concrete',
+        }
         break
       case 'lintel':
-        component = { ...component, length: 2, width: 0.2, height: 0.25, profile: 'rectangular', material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          length: 2,
+          width: 0.2,
+          height: 0.25,
+          profile: 'rectangular',
+          material: 'reinforced-concrete',
+        }
         break
       case 'parapet':
         component = { ...component, length: 5, width: 0.2, height: 1.1, depth: 0.2, material: 'concrete' }
         break
       case 'cantilever':
-        component = { ...component, length: 2, width: 1, height: 0.3, depth: 2, material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          length: 2,
+          width: 1,
+          height: 0.3,
+          depth: 2,
+          material: 'reinforced-concrete',
+        }
         break
       case 'balcony':
-        component = { ...component, length: 3, width: 1.5, height: 1.1, depth: 1.5, material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          length: 3,
+          width: 1.5,
+          height: 1.1,
+          depth: 1.5,
+          material: 'reinforced-concrete',
+        }
         break
       case 'canopy':
-        component = { ...component, length: 4, width: 2, height: 0.2, depth: 2, elevation: 2.4, material: 'steel' }
+        component = {
+          ...component,
+          length: 4,
+          width: 2,
+          height: 0.2,
+          depth: 2,
+          elevation: 2.4,
+          material: 'steel',
+        }
         break
       case 'straight-stair':
-        component = { ...component, length: 4.5, width: 1.1, height: 2.7, form: 'straight', riserHeight: 0.17, treadDepth: 0.28, landingLength: 1.2, material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          length: 4.5,
+          width: 1.1,
+          height: 2.7,
+          form: 'straight',
+          riserHeight: 0.17,
+          treadDepth: 0.28,
+          landingLength: 1.2,
+          material: 'reinforced-concrete',
+        }
         break
       case 'spiral-stair':
         component = { ...component, diameter: 1.5, width: 1.5, height: 3, form: 'spiral', material: 'steel' }
@@ -86,10 +147,24 @@ export function ComponentLibraryPanel({
         component = { ...component, length: 4, width: 1.2, depth: 0.15, material: 'reinforced-concrete' }
         break
       case 'foundation':
-        component = { ...component, length: 5, width: 0.6, height: 0.5, foundationType: 'strip', material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          length: 5,
+          width: 0.6,
+          height: 0.5,
+          foundationType: 'strip',
+          material: 'reinforced-concrete',
+        }
         break
       case 'footing':
-        component = { ...component, width: 1, depth: 1, height: 0.4, foundationType: 'pad', material: 'reinforced-concrete' }
+        component = {
+          ...component,
+          width: 1,
+          depth: 1,
+          height: 0.4,
+          foundationType: 'pad',
+          material: 'reinforced-concrete',
+        }
         break
       case 'retaining-wall':
         component = { ...component, length: 5, width: 0.3, height: 2, material: 'reinforced-concrete' }
@@ -159,11 +234,7 @@ export function ComponentLibraryPanel({
 
   return (
     <section className="structure-panel" aria-label="Component library">
-      <button
-        className="structure-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
+      <button className="structure-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         Components · {level.components?.length || 0}
         <span>{open ? '−' : '+'}</span>
       </button>

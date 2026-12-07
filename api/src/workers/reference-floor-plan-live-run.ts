@@ -16,7 +16,8 @@ export async function runReferenceFloorPlanAnalysis(input: {
   config: Config
 }) {
   const { bytes, width, height, measured, sourceText, config } = input
-  if (!config.DASHSCOPE_API_KEY) throw new Error('DASHSCOPE_API_KEY is not configured in the API environment.')
+  if (!config.DASHSCOPE_API_KEY)
+    throw new Error('DASHSCOPE_API_KEY is not configured in the API environment.')
   const provider = new QwenProvider(config.DASHSCOPE_API_KEY)
   const proposals: Intelligence[] = []
   for (const pass of analysisPasses('full', measured.complex, false, true, true)) {

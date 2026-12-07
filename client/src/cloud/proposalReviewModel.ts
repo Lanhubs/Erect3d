@@ -41,11 +41,7 @@ export type ServerPreviewRequest = {
 }
 /** The two server findings that mean a reconstruction is thinner than the model it replaces. */
 export const detailLossCodes = ['DETAIL_REGRESSION', 'SOURCE_DETAIL_INCOMPLETE']
-export const reviewBeforeAutoApplyCodes = [
-  ...detailLossCodes,
-  'ARCHITECTURAL_FEATURE_UNRESOLVED',
-  'SOURCE_FEATURE_AUDIT_UNAVAILABLE',
-]
+export const reviewBeforeAutoApplyCodes = [...detailLossCodes, 'SOURCE_FEATURE_AUDIT_UNAVAILABLE']
 
 /** A result that cannot be applied safely has to say so in the same words the progress panel uses. */
 export function reconstructionAdvice(result: Analysis): string | undefined {
@@ -57,8 +53,7 @@ export function reconstructionAdvice(result: Analysis): string | undefined {
   const unresolved = result.result?.quality?.issues.find(
     (issue) => issue.code === 'ARCHITECTURAL_FEATURE_UNRESOLVED',
   )
-  if (unresolved)
-    return `Review needed: ${unresolved.message} Nothing from this result has been applied.`
+  if (unresolved) return `Review needed: ${unresolved.message} Nothing from this result has been applied.`
   return undefined
 }
 

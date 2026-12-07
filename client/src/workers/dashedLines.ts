@@ -22,8 +22,7 @@ export function scanDashedLines(mask: Uint8Array, width: number, height: number)
         consumed = new Set<number>()
       let start = -1
       for (let along = 0; along <= span; along++) {
-        const ink =
-          along < span && mask[horizontal ? fixed * width + along : along * width + fixed] > 0
+        const ink = along < span && mask[horizontal ? fixed * width + along : along * width + fixed] > 0
         if (ink) {
           if (start < 0) start = along
           continue

@@ -350,18 +350,21 @@ test('a saved feature decision resolves a matching feature in a later analysis',
       generatedEntityIds: [],
     },
     current = { ...previous, id: 'audit_current' },
-    [restored] = restoreFeatureDecisions([current], [
-      {
-        key: featureDecisionKey(previous),
-        sourceId: previous.sourceId,
-        featureId: previous.id,
-        category: previous.category,
-        subtype: previous.subtype,
-        sourceBounds: previous.sourceBounds,
-        decision: 'modify',
-        note: 'Keep the stair, but leave its destination unresolved.',
-      },
-    ])
+    [restored] = restoreFeatureDecisions(
+      [current],
+      [
+        {
+          key: featureDecisionKey(previous),
+          sourceId: previous.sourceId,
+          featureId: previous.id,
+          category: previous.category,
+          subtype: previous.subtype,
+          sourceBounds: previous.sourceBounds,
+          decision: 'modify',
+          note: 'Keep the stair, but leave its destination unresolved.',
+        },
+      ],
+    )
   expect(restored).toMatchObject({
     id: 'audit_current',
     status: 'reviewed',

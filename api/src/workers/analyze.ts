@@ -2,7 +2,12 @@ import type { Database } from '../db/connection'
 import type { Config } from '../config/env'
 import type { Job } from '../jobs/queue'
 import { requireStore, readStored, type ObjectStore } from '../storage/objects'
-import { ProviderFailure, classifyFailure, type PlanIntelligenceProvider, type IntelligenceResult } from '../modules/ai/provider'
+import {
+  ProviderFailure,
+  classifyFailure,
+  type PlanIntelligenceProvider,
+  type IntelligenceResult,
+} from '../modules/ai/provider'
 import { analysisJob, intelligenceSchema, type Intelligence } from '../contracts/analysis'
 import { parse } from '../contracts/http'
 import { requireValue, ApiError } from '../security/errors'
@@ -173,9 +178,7 @@ export async function analyze(
       'fixtures',
       'furniture-fixtures',
     ]
-    const model = fastPasses.some((fp) => pass.startsWith(fp))
-      ? config.QWEN_MODEL_FAST
-      : analysis.model
+    const model = fastPasses.some((fp) => pass.startsWith(fp)) ? config.QWEN_MODEL_FAST : analysis.model
     await analysisProgress(db, job, pass, stages, proposals.map((_, index) => stages[index]).filter(Boolean))
     const callId = await db.begin(async (tx) => {
       await assertLease(tx, job)
@@ -195,7 +198,11 @@ export async function analyze(
           candidates: [
             ...new Map(
               [
-                ...(backend ? measured : input.deterministicCandidates),
+                ...(pass === 'source-architectural-interpretation'
+                  ? []
+                  : backend
+                    ? measured
+                    : input.deterministicCandidates),
                 ...proposals.flatMap((item) => item.candidates),
               ].map((item) => [item.id, item]),
             ).values(),
@@ -210,7 +217,8 @@ export async function analyze(
             : input.calibration,
           understanding: proposals.find((item) => item.understanding)?.understanding,
           ...(featureAudit ? sourceAuditContext(proposals) : {}),
-          sourceFeatureInventory: proposals.find((item) => item.sourceFeatureInventory)?.sourceFeatureInventory,
+          sourceFeatureInventory: proposals.find((item) => item.sourceFeatureInventory)
+            ?.sourceFeatureInventory,
           designMode: input.options.designMode,
           designReference: ['global-understanding', 'reconstruct-model'].includes(pass)
             ? designReference
@@ -219,8 +227,8 @@ export async function analyze(
           purpose: input.options.purpose,
           engine: input.options.engine,
           document,
-          // Only send detail crops for detail passes and reconstruct-model to reduce tokens
-          details: (detail || pass === 'reconstruct-model') ? details : undefined,
+          // Only send detail crops for explicit detail passes; reconstruct-model uses the full-plan image + measurements
+          details: detail ? details : undefined,
         },
         timeout,
       )

@@ -31,7 +31,8 @@ const saveFile = (name: string, blob: Blob) => {
 const imageDataUrl = (blob: Blob, mime: string) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(reader.error || new Error('The floor-plan image could not be read for printing.'))
+    reader.onerror = () =>
+      reject(reader.error || new Error('The floor-plan image could not be read for printing.'))
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result)
       else reject(new Error('The floor-plan image could not be prepared for printing.'))

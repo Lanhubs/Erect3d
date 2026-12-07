@@ -73,7 +73,12 @@ export function exportHtml(
     .join('')
   const model = estimate.interpretedModel
   const modelRooms = model?.floors.flatMap((floor) =>
-    floor.rooms.map((room) => [floor.name, room.name, room.category || 'Not classified', `${room.area.toFixed(1)} m²`]),
+    floor.rooms.map((room) => [
+      floor.name,
+      room.name,
+      room.category || 'Not classified',
+      `${room.area.toFixed(1)} m²`,
+    ]),
   )
   const interpretedBuilding = model
     ? `<h2>Interpreted building and floors</h2>
@@ -81,11 +86,21 @@ export function exportHtml(
       <p class="basis">This breakdown reflects the current model used for the estimate. Unspecified floor heights are not inferred here; room names and areas are shown as modeled.</p>
       ${model.roof ? `<p><b>Roof in current model:</b> ${esc(model.roof.shape)} · ${esc(model.roof.material)} · ${esc(model.roof.pitch)}° pitch</p>` : '<p><b>Roof in current model:</b> Not specified</p>'}
       ${table(
-        ['Floor', 'Elevation', 'Floor-to-floor', 'Rooms / area', 'Walls', 'Doors / windows', 'Columns / stairs'],
+        [
+          'Floor',
+          'Elevation',
+          'Floor-to-floor',
+          'Rooms / area',
+          'Walls',
+          'Doors / windows',
+          'Columns / stairs',
+        ],
         model.floors.map((floor) => [
           floor.name,
           `${floor.elevation.toFixed(2)} m`,
-          floor.floorToFloorHeight === undefined ? 'Not specified' : `${floor.floorToFloorHeight.toFixed(2)} m`,
+          floor.floorToFloorHeight === undefined
+            ? 'Not specified'
+            : `${floor.floorToFloorHeight.toFixed(2)} m`,
           `${floor.rooms.length} / ${floor.roomArea.toFixed(1)} m²`,
           floor.walls,
           `${floor.doors} / ${floor.windows}`,

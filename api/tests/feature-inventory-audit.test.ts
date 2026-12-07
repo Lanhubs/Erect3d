@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test'
 import { buildFeatureInventory, featureInventoryIssues } from '../src/workers/feature-inventory'
-import {
-  boundary,
-  projectWithGeneratedCanopy,
-  proposal,
-} from './feature-inventory-fixtures'
+import { boundary, projectWithGeneratedCanopy, proposal } from './feature-inventory-fixtures'
 
 test('a generated deck boundary does not satisfy a missing overhead-cover finding', () => {
   const audited = proposal(false)

@@ -10,6 +10,7 @@ import { name } from '../../contracts/primitives'
 import { ApiError } from '../../security/errors'
 import { digest, newId, token } from '../../security/tokens'
 import { audit } from '../audit/service'
+import { ensureBillingRecords } from '../billing/credits'
 import { authenticate, createSession, verifyCsrf, extendSession } from './session'
 import { checkLogin, failedLogin, successfulLogin } from '../../security/login-throttle'
 
@@ -53,6 +54,7 @@ export function authRoutes(db: Database, config: Config, limits: RateLimiter) {
         await tx`INSERT INTO users(id,email,name,password_hash) VALUES (${userId},${input.email},${input.name},${passwordHash})
         ON CONFLICT(email) DO NOTHING RETURNING id,email,name`
       if (!user) throw new ApiError(409, 'REGISTRATION_FAILED', 'Unable to register with those details')
+      await ensureBillingRecords(tx, user.id)
       const session = await createSession(
         tx,
         user.id,

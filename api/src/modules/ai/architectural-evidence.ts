@@ -77,7 +77,11 @@ export function spatialRelationships(candidates: Candidate[], width: number, hei
             area = common.width * common.height,
             ownArea = (bounds.right - bounds.left) * (bounds.bottom - bounds.top),
             otherArea = (other.right - other.left) * (other.bottom - other.top),
-            contains = point.x >= other.left && point.x <= other.right && point.y >= other.top && point.y <= other.bottom,
+            contains =
+              point.x >= other.left &&
+              point.x <= other.right &&
+              point.y >= other.top &&
+              point.y <= other.bottom,
             containedBy =
               otherCenter.x >= bounds.left &&
               otherCenter.x <= bounds.right &&

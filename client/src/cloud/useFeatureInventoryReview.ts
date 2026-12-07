@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import type {
-  FeatureInventoryEntry,
-  FeatureReview,
-} from '../../../api/src/contracts/feature-inventory'
+import type { FeatureInventoryEntry, FeatureReview } from '../../../api/src/contracts/feature-inventory'
 import type { Project } from '../domain/types'
 import { renderedFeatureIds, renderedFeatureInventory } from './renderedFeatureInventory'
 import type { Analysis } from './proposalReviewModel'
@@ -23,9 +20,7 @@ export function restoreFeatureDecisions(
     return {
       ...entry,
       reviewDecision: decision,
-      ...(entry.reviewNote || persisted?.note
-        ? { reviewNote: entry.reviewNote || persisted?.note }
-        : {}),
+      ...(entry.reviewNote || persisted?.note ? { reviewNote: entry.reviewNote || persisted?.note } : {}),
       ...(decision === 'reject'
         ? { status: 'unsupported' as const }
         : decision === 'confirm' || decision === 'modify'
@@ -94,7 +89,8 @@ export function useFeatureInventoryReview(
                 {
                   code: 'MODEL_COMPLETENESS_INVENTORY_UNAVAILABLE',
                   severity: 'warning' as const,
-                  message: 'The result has no pre-generation architectural inventory, so completeness cannot be verified.',
+                  message:
+                    'The result has no pre-generation architectural inventory, so completeness cannot be verified.',
                 },
               ],
           previousQuality = current.result.quality,
@@ -102,11 +98,7 @@ export function useFeatureInventoryReview(
             previousQuality?.issues.filter((issue) => !issue.code.startsWith('MODEL_COMPLETENESS_')) || [],
           issues = [...retainedIssues, ...completenessIssues],
           status =
-            previousQuality?.status === 'blocked'
-              ? 'blocked'
-              : issues.length
-                ? 'needs-review'
-                : 'ready'
+            previousQuality?.status === 'blocked' ? 'blocked' : issues.length ? 'needs-review' : 'ready'
         return {
           ...current,
           result: {

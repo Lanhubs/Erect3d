@@ -53,7 +53,13 @@ export function validateFootprint(
       .map((s) => s.boundaryId),
   )
   const porches = proposal.candidates
-    .filter((c) => c.kind === 'architectural-boundary' && porchIds.has(c.id) && c.points.length >= 3)
+    .filter(
+      (c) =>
+        c.kind === 'architectural-boundary' &&
+        c.points.length >= 3 &&
+        (porchIds.has(c.id) ||
+          /\b(porch|deck|patio|veranda|balcony|terrace)\b/i.test(`${c.id} ${c.label || ''}`)),
+    )
     .map((c) => c.points.map(pixel))
   if (footprint.length && !validRing(footprint))
     throw new ApiError(
@@ -70,6 +76,8 @@ export function validateFootprint(
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)))
       return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz) <= tolerance
     })
+  const withinPorch = (p: Point, tolerance: number) =>
+    porches.some((ring) => containsPoint(ring, p) || edgeDistance(p, ring) <= tolerance)
   for (const candidate of candidates) {
     let points = candidate.points.map(pixel)
     // Legacy fixtures provide diagonal bounds; oriented four-corner footprints
@@ -136,7 +144,11 @@ export function validateFootprint(
         })),
       )
     }
-    if (checked.some((p) => !within(p, tolerance)))
+    const allowedInPorch =
+      candidate.kind === 'room' &&
+      (['porch', 'veranda', 'balcony', 'patio', 'deck', 'terrace'].includes(candidate.roomCategory || '') ||
+        /\b(porch|veranda|balcony|patio|deck|terrace)\b/i.test(candidate.label || ''))
+    if (checked.some((p) => !within(p, tolerance) && !(allowedInPorch && withinPorch(p, tolerance))))
       throw new ApiError(
         422,
         'OUTSIDE_FOOTPRINT',

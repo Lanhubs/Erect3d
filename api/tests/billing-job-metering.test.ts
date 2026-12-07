@@ -48,8 +48,7 @@ function fakeDb() {
     if (statement.includes('ai_credits_reserved=GREATEST(0,ai_credits_reserved-1)')) {
       const account = accounts.get(String(values[0]))!
       account.ai_credits_reserved--
-      if (statement.includes('ai_credits_available=ai_credits_available+1'))
-        account.ai_credits_available++
+      if (statement.includes('ai_credits_available=ai_credits_available+1')) account.ai_credits_available++
       return []
     }
     if (statement.startsWith('INSERT INTO credit_transactions')) {
@@ -58,7 +57,9 @@ function fakeDb() {
       transactions.push({
         userId: String(values[1]),
         kind: kind ?? '',
-        bucket: isReserve ? statement.match(/,'reserve','(ai|guide|introductory)'/)?.[1] ?? '' : String(values[2]),
+        bucket: isReserve
+          ? (statement.match(/,'reserve','(ai|guide|introductory)'/)?.[1] ?? '')
+          : String(values[2]),
         referenceType: String(values[isReserve ? 2 : 3]),
         referenceId: String(values[isReserve ? 3 : 4]),
       })
@@ -67,9 +68,7 @@ function fakeDb() {
     if (statement.startsWith('SELECT user_id,bucket FROM credit_transactions')) {
       const transaction = transactions.find(
         (item) =>
-          item.referenceType === values[0] &&
-          item.referenceId === values[1] &&
-          item.kind === 'reserve',
+          item.referenceType === values[0] && item.referenceId === values[1] && item.kind === 'reserve',
       )
       return transaction ? [{ user_id: transaction.userId, bucket: transaction.bucket }] : []
     }

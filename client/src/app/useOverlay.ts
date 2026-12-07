@@ -31,6 +31,7 @@ export function useOverlay(
   focus = true,
   trap = true,
   exclusive = true,
+  closeOnMouseOut = false,
 ) {
   const latest = useRef(close)
   latest.current = close
@@ -83,14 +84,47 @@ export function useOverlay(
       }
     }
     document.addEventListener('keydown', key, true)
+    const el = ref.current
+    let leaveTimer: number | undefined
+    const cancelLeave = () => {
+      if (leaveTimer !== undefined) {
+        window.clearTimeout(leaveTimer)
+        leaveTimer = undefined
+      }
+    }
+    const onLeave = () => {
+      if (!closeOnMouseOut || selectPickerOpen()) return
+      const active = document.activeElement as HTMLElement | null
+      if (active && el?.contains(active) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return
+      cancelLeave()
+      leaveTimer = window.setTimeout(() => {
+        if (overlays.at(-1) === token && (!exclusive || overlayIsActive(token))) latest.current()
+      }, 180)
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!closeOnMouseOut || !el) return
+      if (overlays.at(-1) !== token || (exclusive && !overlayIsActive(token))) return
+      if (!el.contains(event.target as Node)) latest.current()
+    }
+    if (closeOnMouseOut && el) {
+      el.addEventListener('mouseleave', onLeave)
+      el.addEventListener('mouseenter', cancelLeave)
+      document.addEventListener('pointerdown', onPointerDown, true)
+    }
     return () => {
+      cancelLeave()
       overlays.splice(overlays.indexOf(token), 1)
       document.removeEventListener('keydown', key, true)
+      if (closeOnMouseOut && el) {
+        el.removeEventListener('mouseleave', onLeave)
+        el.removeEventListener('mouseenter', cancelLeave)
+        document.removeEventListener('pointerdown', onPointerDown, true)
+      }
       const restore = exclusive ? releaseOverlay(token) : !overlays.length
       if (restore) {
         if (previous?.isConnected && previous.getClientRects().length) previous.focus()
         else document.querySelector<HTMLElement>('.studio-tool-dock button')?.focus()
       }
     }
-  }, [open, ref, focus, trap, exclusive])
+  }, [open, ref, focus, trap, exclusive, closeOnMouseOut])
 }

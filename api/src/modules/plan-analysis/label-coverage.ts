@@ -78,10 +78,42 @@ export function labelCoverage(
       seen.add(reading.sourceId)
     }
   }
+  const resolveSpaceIds = (ids: string[]) => {
+    const direct = new Set(ids)
+    const directMatches = spaces.filter((candidate) => direct.has(candidate.id))
+    if (directMatches.length) return directMatches
+    if (proposal.architecturalFeatures?.length) {
+      const mapped = new Set(
+        proposal.architecturalFeatures
+          .filter((feature) => direct.has(feature.id))
+          .flatMap((feature) => feature.representedCandidateIds || []),
+      )
+      const featureMatches = spaces.filter((candidate) => mapped.has(candidate.id))
+      if (featureMatches.length) return featureMatches
+    }
+    const sfMapped = new Set(
+      ids
+        .filter((id) => id.startsWith('sf_'))
+        .flatMap((id) => {
+          const suffix = id.slice(3)
+          return [`room_${suffix}`, `bdy_${suffix}`, `stair_${suffix}`, `void_${suffix}`]
+        }),
+    )
+    return sfMapped.size ? spaces.filter((candidate) => sfMapped.has(candidate.id)) : []
+  }
   for (const label of source.items) {
     const reading = readings.get(label.id)
     if (reading?.role === 'space') {
-      const owned = spaces.filter((candidate) => reading.candidateIds.includes(candidate.id))
+      let owned = resolveSpaceIds(reading.candidateIds)
+      if (!owned.length) {
+        const expected = name(reading.reading) || name(label.text)
+        owned = spaces.filter(
+          (candidate) =>
+            owns(label, candidate) &&
+            (name(candidate.label || '') === expected ||
+              (expected.length >= 3 && name(candidate.label || '').includes(expected))),
+        )
+      }
       if (owned.length && owned.every((candidate) => textBox(label, candidate)))
         add(
           'SOURCE_LABEL_AS_GEOMETRY',
@@ -89,18 +121,28 @@ export function labelCoverage(
           label.id,
           'error',
         )
-      else if (!owned.some((candidate) => owns(label, candidate)))
+      else if (!owned.some((candidate) => owns(label, candidate))) {
+        const blurry = source.status !== 'ready' || label.confidence < 0.75
         add(
-          label.confidence < 0.7 ? 'SOURCE_TEXT_UNCLEAR' : 'SOURCE_SPACE_UNMODELED',
-          label.confidence < 0.7
+          blurry ? 'SOURCE_TEXT_UNCLEAR' : 'SOURCE_SPACE_UNMODELED',
+          blurry
             ? `Uncertain OCR text “${label.text}” was interpreted as “${reading.reading}” away from its source location. Verify this reading; its area is not confirmed.`
             : `Label “${reading.reading}” is a source architectural area without matching geometry at its printed location. Interpret its actual boundaries and access; do not use the text box as a room.`,
           label.id,
-          label.confidence < 0.7 ? 'warning' : 'error',
+          blurry ? 'warning' : 'error',
         )
-      else if (
+      } else if (
         owned.every((candidate) => candidate.kind === 'room') &&
-        !owned.some((candidate) => name(candidate.label || '').includes(name(reading.reading)))
+        !owned.some((candidate) => name(candidate.label || '').includes(name(reading.reading))) &&
+        !owned.some((candidate) =>
+          (proposal.labelReadings || []).some(
+            (other) =>
+              other.sourceId !== reading.sourceId &&
+              other.role === 'space' &&
+              resolveSpaceIds(other.candidateIds).some((c) => c.id === candidate.id) &&
+              name(candidate.label || '').includes(name(other.reading)),
+          ),
+        )
       )
         add(
           'SOURCE_SPACE_MISNAMED',

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
+import type { Config } from '../../config/env'
 import type { Database } from '../../db/connection'
 import type { ApiEnv } from '../../middleware/types'
 import { body, param } from '../../contracts/http'
@@ -8,6 +9,7 @@ import { ApiError } from '../../security/errors'
 import { digest, newId, token } from '../../security/tokens'
 import { idempotent } from '../../security/idempotency'
 import { audit } from '../audit/service'
+import { requireActiveSubscription } from '../billing/credits'
 const invite = z
   .object({
     email: z
@@ -17,7 +19,7 @@ const invite = z
     role: z.enum(['EDITOR', 'REVIEWER', 'CLIENT', 'VIEWER']),
   })
   .strict()
-export function invitationRoutes(db: Database) {
+export function invitationRoutes(db: Database, config?: Config) {
   const routes = new Hono<ApiEnv>()
   routes.post('/:teamId/invitations', async (context) => {
     const input = await body(context, invite),
@@ -33,6 +35,7 @@ export function invitationRoutes(db: Database) {
       input,
       async (tx) => {
         await teamPermission(tx, actor, teamId, true)
+        if (config) await requireActiveSubscription(tx, config, actor.id)
         const id = newId('invite'),
           raw = token()
         invitationToken = raw

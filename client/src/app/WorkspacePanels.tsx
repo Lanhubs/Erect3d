@@ -92,7 +92,7 @@ export function PanelDrawer({
     media.addEventListener('change', change)
     return () => media.removeEventListener('change', change)
   }, [])
-  useOverlay(ref, Boolean(active) && (!pinned || sheet), close, sheet, sheet)
+  useOverlay(ref, Boolean(active) && (!pinned || sheet), close, sheet, sheet, true, !pinned)
   return (
     <aside
       ref={ref}

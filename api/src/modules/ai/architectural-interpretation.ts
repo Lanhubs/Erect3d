@@ -46,7 +46,9 @@ function issues(
   proposed?: { candidates: Candidate[]; architecturalRequirements?: ArchitecturalRequirements },
 ) {
   const sourceCandidateIds = new Set(sourceCandidates.map((candidate) => candidate.id)),
-    candidateById = new Map((proposed?.candidates || sourceCandidates).map((candidate) => [candidate.id, candidate])),
+    candidateById = new Map(
+      (proposed?.candidates || sourceCandidates).map((candidate) => [candidate.id, candidate]),
+    ),
     systemById = new Map(
       (proposed?.architecturalRequirements?.systems || requirements?.systems || []).map((system) => [
         system.id,
@@ -54,11 +56,15 @@ function issues(
       ]),
     ),
     knownEvidence = new Set([...sourceCandidateIds, ...sourceTextIds]),
+    reservedIds = new Set([
+      ...sourceTextIds,
+      ...sourceCandidates.filter((c) => /^(cv_|vx_|source_text_)/.test(c.id)).map((c) => c.id),
+    ]),
     knownSystems = new Set(systemById.keys()),
     problems: string[] = []
 
   for (const feature of features) {
-    if (knownEvidence.has(feature.id)) problems.push(`${feature.id}: feature ID collides with source evidence`)
+    if (reservedIds.has(feature.id)) problems.push(`${feature.id}: feature ID collides with source evidence`)
     for (const id of feature.sourceEvidenceIds)
       if (!knownEvidence.has(id)) problems.push(`${feature.id}: unknown source evidence ${id}`)
     for (const id of feature.representedCandidateIds)
@@ -105,11 +111,7 @@ function issues(
     )
       problems.push(`${feature.id}: represented system does not match the interpreted feature`)
 
-    if (
-      feature.modelCoverage === 'represented' &&
-      !compatibleCandidates.length &&
-      !compatibleSystems.length
-    )
+    if (feature.modelCoverage === 'represented' && !compatibleCandidates.length && !compatibleSystems.length)
       problems.push(`${feature.id}: represented feature has no compatible proposed geometry`)
     if (
       feature.modelCoverage === 'missing' &&

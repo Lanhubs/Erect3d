@@ -132,6 +132,35 @@ export function buildReconstruction(
     // Room detections describe finishes. The structural floor must also carry
     // halls and circulation that have no room label; do not leave those floating.
     if (envelope.length >= 3) {
+      const footprintArea = Math.abs(
+        envelope.reduce(
+          (sum, p, i) =>
+            sum + p.x * envelope[(i + 1) % envelope.length].z - envelope[(i + 1) % envelope.length].x * p.z,
+          0,
+        ) / 2,
+      )
+      const whHeights = (proposal.sourceText?.items || [])
+        .map((item) => {
+          const m = /(\d{1,2})\s*['’-]\s*(\d{1,2}(?:\.\d+)?)\s*(?:\d+\/\d+)?\s*"?\s*w\.?\s*h\.?/i.exec(
+            item.text,
+          )
+          if (!m) return undefined
+          const metres = Number(m[1]) * 0.3048 + Number(m[2]) * 0.0254
+          return metres >= 2.6 && metres <= 4.5 ? Number(metres.toFixed(2)) : undefined
+        })
+        .filter((h): h is number => h !== undefined)
+      const targetHeight = whHeights.length
+        ? whHeights.sort((a, b) => a - b)[Math.floor(whHeights.length / 2)]
+        : footprintArea >= 250
+          ? 3.2
+          : undefined
+      if (targetHeight && floor.floorToFloorHeight <= 2.9 && targetHeight > floor.floorToFloorHeight) {
+        const previous = floor.floorToFloorHeight
+        floor.floorToFloorHeight = targetHeight
+        for (const wall of floor.walls) {
+          if (Math.abs(wall.height - previous) < 0.05) wall.height = targetHeight
+        }
+      }
       const openings = [
         ...new Map((floor.slabs || []).flatMap((s) => s.openings).map((o) => [o.id, o])).values(),
       ]

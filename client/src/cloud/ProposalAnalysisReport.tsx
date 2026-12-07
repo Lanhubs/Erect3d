@@ -1,8 +1,5 @@
 import type { SourceDocument } from '../domain/types'
-import {
-  featureReviewDecision,
-  type FeatureReview,
-} from '../../../api/src/contracts/feature-inventory'
+import { featureReviewDecision, type FeatureReview } from '../../../api/src/contracts/feature-inventory'
 import { SourceTextReview } from './SourceTextReview'
 import type { Analysis } from './proposalReviewModel'
 
@@ -65,8 +62,8 @@ export function ProposalAnalysisReport({
             Architectural feature inventory · {inventory.length} tracked · {unresolved.length} need review
           </summary>
           <p>
-            Status advances from source detection through classification, validation, generation and a successful
-            3D preview frame. Unsupported or unresolved source features remain visible for review.
+            Status advances from source detection through classification, validation, generation and a
+            successful 3D preview frame. Unsupported or unresolved source features remain visible for review.
           </p>
           <p>{statusSummary}</p>
           {inventory.slice(0, 100).map((entry) => (
@@ -99,20 +96,11 @@ export function ProposalAnalysisReport({
                     Review this interpretation
                     <select
                       disabled={disabled}
-                      value={
-                        featureReviews.get(entry.id)?.decision ||
-                        entry.reviewDecision ||
-                        'defer'
-                      }
+                      value={featureReviews.get(entry.id)?.decision || entry.reviewDecision || 'defer'}
                       onChange={(event) => {
                         const decision = featureReviewDecision.parse(event.target.value)
-                        const previous =
-                          featureReviews.get(entry.id)?.note || entry.reviewNote
-                        onFeatureReview(
-                          entry.id,
-                          decision,
-                          decision === 'modify' ? previous : undefined,
-                        )
+                        const previous = featureReviews.get(entry.id)?.note || entry.reviewNote
+                        onFeatureReview(entry.id, decision, decision === 'modify' ? previous : undefined)
                       }}
                     >
                       <option value="defer">Leave unresolved</option>
@@ -129,9 +117,7 @@ export function ProposalAnalysisReport({
                         maxLength={1000}
                         required
                         value={featureReviews.get(entry.id)?.note || ''}
-                        onChange={(event) =>
-                          onFeatureReview(entry.id, 'modify', event.target.value)
-                        }
+                        onChange={(event) => onFeatureReview(entry.id, 'modify', event.target.value)}
                       />
                     </label>
                   )}
@@ -146,7 +132,10 @@ export function ProposalAnalysisReport({
             </div>
           ))}
           {inventory.length > 100 && (
-            <p>The first 100 of {inventory.length} tracked features are shown. The full inventory remains in the analysis result.</p>
+            <p>
+              The first 100 of {inventory.length} tracked features are shown. The full inventory remains in
+              the analysis result.
+            </p>
           )}
           {savedReviews.length > 0 && (
             <details>
@@ -160,8 +149,9 @@ export function ProposalAnalysisReport({
             </details>
           )}
           <p>
-            Accepted, modified and rejected decisions are saved with the project when you apply. A decision records
-            interpretation only; it does not invent or generate geometry. Deferred features remain unresolved.
+            Accepted, modified and rejected decisions are saved with the project when you apply. A decision
+            records interpretation only; it does not invent or generate geometry. Deferred features remain
+            unresolved.
           </p>
         </details>
       )}

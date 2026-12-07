@@ -14,9 +14,8 @@ type InventoryInput = Parameters<typeof buildFeatureInventoryReport>[0]
 export function sourceAuditContext(proposals: Intelligence[]) {
   return {
     labelReadings: proposals.flatMap((item) => item.labelReadings || []).slice(-300),
-    architecturalRequirements: [...proposals]
-      .reverse()
-      .find((item) => item.architecturalRequirements)?.architecturalRequirements,
+    architecturalRequirements: [...proposals].reverse().find((item) => item.architecturalRequirements)
+      ?.architecturalRequirements,
   }
 }
 
@@ -49,10 +48,7 @@ export function buildFinalFeatureInventory({
   if (proposal.architecturalFeatures)
     proposal.architecturalFeatures = validateArchitecturalInterpretation(
       proposal.architecturalFeatures,
-      [
-        ...(measurements?.candidates || []),
-        ...proposals.flatMap((item) => item.candidates),
-      ],
+      [...(measurements?.candidates || []), ...proposals.flatMap((item) => item.candidates)],
       proposal.architecturalRequirements,
       measurements?.sourceText?.items.map((item) => item.id),
       {

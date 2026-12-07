@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BillingUpgradeLink } from '../../cloud/BillingUpgradeLink'
 import { api, capabilities } from '../../cloud/api'
 import { waitForJob } from '../../cloud/jobs'
 import { AI_DISCLAIMER } from '../../buildGuide/disclaimer'
@@ -110,7 +111,12 @@ export function BuildGuideNarrative({
               {busy ? 'Writing…' : 'Write AI-assisted notes'}
             </button>
           </div>
-          {error && <p className="build-guide-warning">{error}</p>}
+          {error && (
+            <p className="build-guide-warning">
+              {error}
+              <BillingUpgradeLink message={error} />
+            </p>
+          )}
         </>
       )}
       {result && (

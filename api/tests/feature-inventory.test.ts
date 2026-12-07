@@ -31,9 +31,7 @@ test('a source-associated generated canopy resolves the deck coverage question',
   })
   expect(featureInventoryIssues(inventory)).toEqual([])
   const spatialOnly = inventory.map((entry) =>
-    entry.id === 'deck-label' || entry.id === 'deck-canopy'
-      ? { ...entry, relatedFeatureIds: [] }
-      : entry,
+    entry.id === 'deck-label' || entry.id === 'deck-canopy' ? { ...entry, relatedFeatureIds: [] } : entry,
   )
   expect(featureInventoryIssues(spatialOnly)).toEqual([])
 })

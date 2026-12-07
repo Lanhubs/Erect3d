@@ -1,12 +1,7 @@
 import type { z } from 'zod'
 import type { ArchitecturalFeature } from './architectural-feature'
 
-function issue(
-  context: z.RefinementCtx,
-  index: number,
-  path: (string | number)[],
-  message: string,
-) {
+function issue(context: z.RefinementCtx, index: number, path: (string | number)[], message: string) {
   context.addIssue({ code: 'custom', path: [index, ...path], message })
 }
 
@@ -43,23 +38,10 @@ export function validateFeatureGeometry(features: ArchitecturalFeature[], contex
     if (feature.sourceCoordinates.some((point) => !contains(feature.sourceBounds, point)))
       issue(context, index, ['sourceBounds'], 'Source bounds must contain the feature coordinates')
 
-    const linear = [
-        'wall',
-        'opening',
-        'railing',
-        'boundary',
-        'circulation',
-        'overhead-cover',
-      ].includes(feature.category),
-      area = [
-        'room',
-        'void',
-        'deck',
-        'patio',
-        'balcony',
-        'veranda',
-        'stair',
-      ].includes(feature.category)
+    const linear = ['wall', 'opening', 'railing', 'boundary', 'circulation', 'overhead-cover'].includes(
+        feature.category,
+      ),
+      area = ['room', 'void', 'deck', 'patio', 'balcony', 'veranda', 'stair'].includes(feature.category)
     if (linear && feature.sourceCoordinates.length < 2)
       issue(context, index, ['sourceCoordinates'], 'Linear features need at least two source coordinates')
     if (area && !enclosesArea(feature.sourceCoordinates))
@@ -84,10 +66,7 @@ export function validateFeatureGeometry(features: ArchitecturalFeature[], contex
         ['uncertaintyNotes'],
         'Inferred or ambiguous features require an uncertainty note',
       )
-    if (
-      ['missing', 'ambiguous'].includes(feature.modelCoverage) &&
-      !feature.uncertaintyNotes.length
-    )
+    if (['missing', 'ambiguous'].includes(feature.modelCoverage) && !feature.uncertaintyNotes.length)
       issue(
         context,
         index,
@@ -99,12 +78,7 @@ export function validateFeatureGeometry(features: ArchitecturalFeature[], contex
       feature.associatedSpaceFeatureId === null &&
       !feature.uncertaintyNotes.length
     )
-      issue(
-        context,
-        index,
-        ['levelLabel'],
-        'Unassociated features require an uncertainty note',
-      )
+      issue(context, index, ['levelLabel'], 'Unassociated features require an uncertainty note')
     if (
       feature.modelCoverage === 'represented' &&
       !feature.representedCandidateIds.length &&
@@ -119,9 +93,7 @@ export function validateFeatureGeometry(features: ArchitecturalFeature[], contex
 
     if (
       feature.category === 'stair' &&
-      feature.stair.openingBoundary?.sourceCoordinates.some(
-        (point) => !contains(feature.sourceBounds, point),
-      )
+      feature.stair.openingBoundary?.sourceCoordinates.some((point) => !contains(feature.sourceBounds, point))
     )
       issue(
         context,
@@ -135,9 +107,7 @@ export function validateFeatureGeometry(features: ArchitecturalFeature[], contex
         feature.category === 'patio' ||
         feature.category === 'balcony' ||
         feature.category === 'veranda') &&
-      feature.outdoorSpace.boundaryGeometry?.some(
-        (point) => !contains(feature.sourceBounds, point),
-      )
+      feature.outdoorSpace.boundaryGeometry?.some((point) => !contains(feature.sourceBounds, point))
     )
       issue(
         context,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { BillingUpgradeLink } from './BillingUpgradeLink'
 import { useOverlay } from '../app/useOverlay'
 import type { useAssistant } from './useAssistant'
 import './assistant.css'
@@ -20,7 +21,7 @@ export function AssistantDialog({
     end = useRef<HTMLDivElement>(null),
     [sheet, setSheet] = useState(() => matchMedia('(max-width:700px)').matches)
   const [left, setLeft] = useState(false)
-  useOverlay(ref, open, close, true, sheet)
+  useOverlay(ref, open, close, true, sheet, true, true)
   useEffect(() => {
     const media = matchMedia('(max-width:700px)'),
       change = () => setSheet(media.matches)
@@ -218,15 +219,13 @@ export function AssistantDialog({
         {a.error && (
           <p role="alert" className="assistant-error">
             {a.error}
+            <BillingUpgradeLink message={a.error} />
           </p>
         )}
         {!a.online && (
           <p className="assistant-note">
             Offline. Your conversation and draft are kept on this device. Manual editing remains available.
           </p>
-        )}
-        {a.enabled === false && (
-          <p className="assistant-note">The assistant has not been configured on this server.</p>
         )}
         {a.readOnly && <p className="assistant-note">Editing access is required to request changes.</p>}
       </form>

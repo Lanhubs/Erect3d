@@ -94,20 +94,23 @@ export function CloudWorkspace({
       setError((error as Error).message)
     }
   }
-  if (!project || !session.record)
+  if (!project || !session.record) {
+    if (!session.error)
+      return (
+        <LoadingState
+          fullscreen
+          label="Opening your project"
+          detail="Preparing the saved building and workspace."
+        />
+      )
     return (
       <main className="cloud-page">
         <button onClick={() => navigate('/projects')}>Projects</button>
-        {session.error ? (
-          <>
-            <p role="alert">{session.error}</p>
-            <button onClick={() => window.location.reload()}>Retry</button>
-          </>
-        ) : (
-          <LoadingState label="Opening your project" detail="Preparing the saved building and workspace." />
-        )}
+        <p role="alert">{session.error}</p>
+        <button onClick={() => window.location.reload()}>Retry</button>
       </main>
     )
+  }
   return (
     <div className="cloud-workspace" key={generation}>
       <Workspace

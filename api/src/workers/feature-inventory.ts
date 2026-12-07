@@ -118,9 +118,7 @@ export function buildFeatureInventory(input: InventoryInput): FeatureInventoryEn
       uncertaintyNotes: feature.uncertaintyNotes,
       status,
       modelCoverage: feature.modelCoverage,
-      ...(feature.representedCandidateIds[0]
-        ? { candidateId: feature.representedCandidateIds[0] }
-        : {}),
+      ...(feature.representedCandidateIds[0] ? { candidateId: feature.representedCandidateIds[0] } : {}),
       generatedEntityIds,
     })
   }
@@ -151,8 +149,7 @@ function appendAuditEntries(
     )
       continue
     const compatible = entries.filter((entry) => {
-      const related =
-          finding.relatedFeatureIds.some((id) => entry.candidateId === id || entry.id === id),
+      const related = finding.relatedFeatureIds.some((id) => entry.candidateId === id || entry.id === id),
         spatial =
           finding.category === 'overhead-cover'
             ? entry.category === 'architectural-system' &&
@@ -164,7 +161,8 @@ function appendAuditEntries(
                 : ['stair', 'opening', 'architectural-boundary'].includes(entry.category)
       return spatial && (related || spatiallyRelated(finding.sourceBounds, entry.sourceBounds))
     })
-    const represented = finding.status === 'missing' && compatible.some((entry) => entry.status === 'generated')
+    const represented =
+      finding.status === 'missing' && compatible.some((entry) => entry.status === 'generated')
     entries.push({
       id: `audit_${index}`,
       sourceId,

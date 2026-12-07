@@ -8,13 +8,30 @@ import type { Project } from './types'
 import { furnitureIssues } from '../furniture/entities'
 
 const componentKinds: ComponentKind[] = [
-  'beam', 'column', 'lintel', 'parapet', 'cantilever', 'balcony', 'canopy',
-  'straight-stair', 'l-stair', 'u-stair', 'spiral-stair', 'ramp', 'foundation',
-  'footing', 'retaining-wall'
+  'beam',
+  'column',
+  'lintel',
+  'parapet',
+  'cantilever',
+  'balcony',
+  'canopy',
+  'straight-stair',
+  'l-stair',
+  'u-stair',
+  'spiral-stair',
+  'ramp',
+  'foundation',
+  'footing',
+  'retaining-wall',
 ]
 
 function isArchitecturalComponent(element: any): element is ArchitecturalComponent {
-  return element && typeof element === 'object' && 'kind' in element && componentKinds.includes(element.kind as ComponentKind)
+  return (
+    element &&
+    typeof element === 'object' &&
+    'kind' in element &&
+    componentKinds.includes(element.kind as ComponentKind)
+  )
 }
 
 export function mutateElement(

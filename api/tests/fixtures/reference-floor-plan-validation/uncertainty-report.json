@@ -42,9 +42,7 @@
           "y": 0.9912416280267903
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_1",
@@ -59,9 +57,7 @@
           "y": 0.9912416280267903
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_2",
@@ -76,9 +72,7 @@
           "y": 0.9912416280267903
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_3",
@@ -93,9 +87,7 @@
           "y": 0.9912416280267903
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_4",
@@ -110,9 +102,7 @@
           "y": 0.5960844925296239
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_5",
@@ -127,9 +117,7 @@
           "y": 0.6048428645028336
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_6",
@@ -144,9 +132,7 @@
           "y": 0.3534260690365791
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_7",
@@ -161,9 +147,7 @@
           "y": 0.3534260690365791
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "cv_dash_8",
@@ -178,9 +162,7 @@
           "y": 0.85059247810407
         }
       ],
-      "uncertainties": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertainties": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "sourceEvidenceId": "generated-model",

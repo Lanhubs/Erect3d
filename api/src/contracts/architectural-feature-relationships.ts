@@ -1,11 +1,7 @@
 import type { z } from 'zod'
 import type { ArchitecturalFeature } from './architectural-feature'
 
-function issue(
-  context: z.RefinementCtx,
-  index: number,
-  message: string,
-) {
+function issue(context: z.RefinementCtx, index: number, message: string) {
   context.addIssue({ code: 'custom', path: [index, 'relationships'], message })
 }
 
@@ -20,31 +16,21 @@ function containsBounds(parent: ArchitecturalFeature, child: ArchitecturalFeatur
   )
 }
 
-export function validateFeatureRelationships(
-  features: ArchitecturalFeature[],
-  context: z.RefinementCtx,
-) {
+export function validateFeatureRelationships(features: ArchitecturalFeature[], context: z.RefinementCtx) {
   const byId = new Map(features.map((feature) => [feature.id, feature]))
   features.forEach((feature, index) => {
     for (const relation of feature.relationships) {
       const target = byId.get(relation.featureId)
       if (!target) continue
 
-      if (
-        relation.relation === 'hosted-by' &&
-        (feature.category !== 'opening' || target.category !== 'wall')
-      )
+      if (relation.relation === 'hosted-by' && (feature.category !== 'opening' || target.category !== 'wall'))
         issue(context, index, 'Hosted openings must reference a wall feature')
       if (
         relation.relation === 'overhead-of' &&
         (feature.category !== 'overhead-cover' ||
           !['deck', 'patio', 'balcony', 'veranda'].includes(target.category))
       )
-        issue(
-          context,
-          index,
-          'Overhead relationships must connect a cover to an outdoor-space feature',
-        )
+        issue(context, index, 'Overhead relationships must connect a cover to an outdoor-space feature')
       if (relation.relation === 'contains' && !containsBounds(feature, target))
         issue(context, index, 'A contains relationship must agree with the source bounds')
       if (relation.relation === 'contained-by' && !containsBounds(target, feature))

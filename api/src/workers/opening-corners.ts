@@ -29,7 +29,7 @@ export function bridgeCornerOpening(
       wall.kind !== 'wall' ||
       wall.curve ||
       wall.points.length !== 2 ||
-      wall.confidence < 0.7
+      wall.confidence < 0.3
     )
       continue
     const [p, q] = wall.points.map(pixel),

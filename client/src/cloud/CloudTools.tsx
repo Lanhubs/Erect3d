@@ -6,6 +6,7 @@ import { CollaborationPanel } from './CollaborationPanel'
 import type { CloudSession } from './useCloudProject'
 import { useProject } from '../state/project'
 import { reconstructionContext } from './reconstructionContext'
+import { reconstructionUpdate } from './reconstructionState'
 export function CloudTools({
   session,
   close,
@@ -39,7 +40,17 @@ export function CloudTools({
         if (alive) setFeatures(features)
       })
       .catch((error) => {
-        if (alive) setError(error.message)
+        if (alive) {
+          setError(error.message)
+          if (reconstructRequest && context) {
+            reconstructionUpdate(
+              context,
+              { status: 'failed', job_status: 'failed' },
+              undefined,
+              'Could not start reconstruction right now. Please try again.',
+            )
+          }
+        }
       })
     return () => {
       alive = false
@@ -82,7 +93,7 @@ export function CloudTools({
             reconstructRequest={reconstructRequest}
           />
         ) : (
-          !error && <p role="status">Checking private storage and analysis service…</p>
+          !error && <p role="status">Loading plan workspace…</p>
         )}
       </div>
       {tab === 'people' && <CollaborationPanel session={session} />}

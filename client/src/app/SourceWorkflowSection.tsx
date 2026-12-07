@@ -1,5 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { BackendEntry } from '../cloud/BackendEntry'
+import { BillingUpgradeLink } from '../cloud/BillingUpgradeLink'
+import { sameReconstructionSource } from '../cloud/reconstructionContext'
+import { useReconstruction } from '../cloud/reconstructionState'
 import { ReconstructionFlow } from '../features/reconstruction/ReconstructionFlow'
 import { SourceStrip } from './SourceStrip'
 import type { Calibration, Level, Project } from '../domain/types'
@@ -48,7 +51,18 @@ export function SourceWorkflowSection({
   const readOnly = useProject((s) => s.readOnly),
     setTool = useProject((s) => s.setTool),
     setView = useProject((s) => s.setView),
+    reconstruction = useReconstruction((s) => s.current),
     { busy, importFile, source, url } = planSource
+  const failedMessage =
+    source &&
+    sameReconstructionSource(reconstruction, {
+      projectId: project.id,
+      levelId: level.id,
+      sourceId: source.id,
+    }) &&
+    reconstruction?.status === 'failed'
+      ? reconstruction.message
+      : undefined
   return (
     <fieldset disabled={readOnly} className="readonly-controls">
       <SourceStrip
@@ -81,6 +95,12 @@ export function SourceWorkflowSection({
             {reconstructing ? 'Reconstructing…' : 'Reconstruct in 3D'}
           </button>
           {level.walls.length > 0 && <button onClick={() => chooseView('model')}>View 3D model</button>}
+          {failedMessage && (
+            <p role="alert" className="inline-error">
+              {failedMessage}
+              <BillingUpgradeLink message={failedMessage} />
+            </p>
+          )}
         </section>
       ) : (
         <ReconstructionFlow

@@ -31,53 +31,180 @@ Do not say changes were applied; describe a proposal ready to preview. A failed 
 Describe proposals in conditional language, such as 'would change'. Do not say an element 'has been updated' before Apply.
 Respond plainly and briefly. Do not expose internal entity IDs, enum keys, tool arguments, JSON or private thought processes to the user.`
 
+function toOpenAIMessages(history: Content[]): ChatCompletionMessageParam[] {
+  const out: ChatCompletionMessageParam[] = [{ role: 'system', content: editingInstructions }]
+  for (const item of history) {
+    const parts = item.parts || []
+    if (!parts.length && typeof (item as any).content !== 'undefined') {
+      out.push(item as unknown as ChatCompletionMessageParam)
+      continue
+    }
+    const funcResponses = parts.filter((p) => p.functionResponse)
+    if (funcResponses.length) {
+      for (const p of funcResponses) {
+        const fr = p.functionResponse!
+        out.push({
+          role: 'tool',
+          tool_call_id: fr.id || fr.name || 'tool_call',
+          content: JSON.stringify(fr.response ?? {}),
+        })
+      }
+      continue
+    }
+    if (item.role === 'model' || (item.role as string) === 'assistant') {
+      const text = parts
+        .filter((p) => typeof p.text === 'string')
+        .map((p) => p.text)
+        .join('\n')
+      const toolCalls = parts
+        .filter((p) => p.functionCall)
+        .map((p, idx) => ({
+          id: p.functionCall!.id || `call_${idx}`,
+          type: 'function' as const,
+          function: {
+            name: p.functionCall!.name || '',
+            arguments: JSON.stringify(p.functionCall!.args ?? {}),
+          },
+        }))
+      out.push({
+        role: 'assistant',
+        content: text || '',
+        ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
+      })
+      continue
+    }
+    const contentParts: any[] = []
+    for (const p of parts) {
+      if (typeof p.text === 'string') contentParts.push({ type: 'text', text: p.text })
+      else if (p.inlineData?.data && p.inlineData?.mimeType)
+        contentParts.push({
+          type: 'image_url',
+          image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` },
+        })
+    }
+    out.push({
+      role: 'user',
+      content:
+        contentParts.length === 1 && contentParts[0].type === 'text' ? contentParts[0].text : contentParts,
+    })
+  }
+  return out
+}
+
+function fromOpenAIMessage(message: OpenAI.Chat.Completions.ChatCompletionMessage | undefined): Content {
+  const parts: NonNullable<Content['parts']> = []
+  if (message?.content) parts.push({ text: message.content })
+  for (const tc of message?.tool_calls || []) {
+    if (tc.type !== 'function') continue
+    let args: Record<string, unknown> = {}
+    try {
+      args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {}
+    } catch {
+      args = {}
+    }
+    parts.push({
+      functionCall: {
+        id: tc.id,
+        name: tc.function.name,
+        args,
+      },
+    })
+  }
+  return { role: 'model', parts }
+}
+
 export class QwenEditingProvider implements EditingProvider {
   private client: OpenAI
 
-  constructor(key: string, baseURL?: string) {
+  constructor(key: string, baseURLOrTransport?: string | ((...args: any[]) => Promise<Response>)) {
+    const customFetch = typeof baseURLOrTransport === 'function' ? baseURLOrTransport : qwenFetch
+    const baseURL =
+      typeof baseURLOrTransport === 'string' && baseURLOrTransport
+        ? baseURLOrTransport
+        : 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1'
     this.client = new OpenAI({
       apiKey: key,
-      baseURL: baseURL || 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
-      httpAgent: qwenFetch as any,
+      baseURL,
+      fetch: customFetch as any,
     })
   }
 
-  async next(
-    model: string,
-    history: Content[],
-    tools: any[],
-    signal: AbortSignal,
-  ): Promise<AgentReply> {
+  async next(model: string, history: Content[], tools: any[], signal: AbortSignal): Promise<AgentReply> {
     try {
-      const response = await this.client.chat.completions.create({
-        model,
-        messages: [
-          { role: 'system', content: editingInstructions },
-          ...history,
-        ] as ChatCompletionMessageParam[],
-        tools: tools.map((t) => ({ type: 'function', function: t })),
-        tool_choice: 'auto',
-        temperature: 0,
-        max_tokens: 32768,
-        stream: false,
-      }, { signal })
+      const stream = await this.client.chat.completions.create(
+        {
+          model,
+          messages: toOpenAIMessages(history),
+          tools: tools.map((t) =>
+            t?.type === 'function' && t?.function ? t : { type: 'function', function: t },
+          ),
+          tool_choice: 'auto',
+          temperature: 0,
+          max_tokens: 32768,
+          stream: true,
+          stream_options: { include_usage: true },
+        },
+        { signal },
+      )
 
-      const message = response.choices[0]?.message
-      if (response.choices[0]?.finish_reason === 'length')
-        throw new ProviderFailure('AI_RESPONSE_LIMIT', false)
-      if (!message?.tool_calls?.length && !message?.content)
-        throw new ProviderFailure('AI_RESPONSE_EMPTY', false)
+      let contentText = ''
+      let finishReason: string | null | undefined
+      let usage: OpenAI.Completions.CompletionUsage | null | undefined
+      const toolCallMap = new Map<number, { id: string; name: string; arguments: string }>()
+
+      for await (const chunk of stream) {
+        const choice = chunk.choices?.[0]
+        if (choice?.finish_reason) finishReason = choice.finish_reason
+        if (chunk.usage) usage = chunk.usage
+        const delta = choice?.delta
+        if (delta?.content) contentText += delta.content
+        for (const tc of delta?.tool_calls || []) {
+          const entry = toolCallMap.get(tc.index) || {
+            id: tc.id || `call_${tc.index}`,
+            name: '',
+            arguments: '',
+          }
+          if (tc.id) entry.id = tc.id
+          if (tc.function?.name) entry.name += tc.function.name
+          if (tc.function?.arguments) entry.arguments += tc.function.arguments
+          toolCallMap.set(tc.index, entry)
+        }
+      }
+
+      const toolCalls = [...toolCallMap.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([, tc]) => ({
+          id: tc.id,
+          type: 'function' as const,
+          function: { name: tc.name, arguments: tc.arguments },
+        }))
+
+      const message = {
+        role: 'assistant' as const,
+        content: contentText || null,
+        ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
+      } as OpenAI.Chat.Completions.ChatCompletionMessage
+
+      if (finishReason === 'length') throw new ProviderFailure('AI_RESPONSE_LIMIT', false)
+      if (!toolCalls.length && !contentText) throw new ProviderFailure('AI_RESPONSE_EMPTY', false)
 
       return {
-        content: message as Content,
-        text: message?.content || '',
+        content: fromOpenAIMessage(message),
+        text: contentText,
         usage: {
-          promptTokens: response.usage?.prompt_tokens,
-          outputTokens: response.usage?.completion_tokens,
-          totalTokens: response.usage?.total_tokens,
+          promptTokens: usage?.prompt_tokens,
+          outputTokens: usage?.completion_tokens,
+          totalTokens: usage?.total_tokens,
         },
       } as AgentReply
     } catch (error) {
+      if (error && typeof error === 'object' && 'status' in error) {
+        console.error('[assistant.qwen] rejected', {
+          status: (error as any).status,
+          message: (error as any).message,
+          error: (error as any).error,
+        })
+      }
       throw classifyFailure(error)
     }
   }

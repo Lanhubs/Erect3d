@@ -7,9 +7,16 @@ export function reconstructionScale(
   width: number,
   height: number,
 ) {
-  const result = structuredClone(input),
-    evidence = anchorRoomScale(proposal, width, height).understanding?.scale
+  const result = structuredClone(input)
+  let evidence = anchorRoomScale(proposal, width, height).understanding?.scale
   if (input.options.purpose !== 'rebuild' || input.calibration.method === 'manual') return result
+  if (evidence) {
+    const span = Math.hypot(evidence.b.x - evidence.a.x, evidence.b.y - evidence.a.y)
+    const echoedAuto =
+      (span >= 0.97 && Math.abs(evidence.knownMetres - input.calibration.knownMetres) <= 0.1) ||
+      /provided in context|image width/i.test(evidence.evidence)
+    if (echoedAuto) evidence = undefined
+  }
   if (!evidence) {
     result.calibration = inferredScale(proposal, width, height) || result.calibration
     return result

@@ -68,6 +68,7 @@ export class GeminiProvider implements PlanIntelligenceProvider {
       inventoryInstructions = input.sourceFeatureInventory?.length
         ? 'A sourceFeatureInventory is included in the request and was created before model generation. Use it as the authoritative source checklist: preserve each feature ID and do not silently omit, merge or invent features. For reconstruction, create corresponding geometry where supported; for final source interpretation, return every inventory ID and explicitly mark unsupported or unresolved items as missing/ambiguous with evidence.'
         : ''
+    let rawResponse: string | undefined
     try {
       const response = await this.client.models.generateContent({
         model: input.model,
@@ -83,7 +84,9 @@ export class GeminiProvider implements PlanIntelligenceProvider {
               // In enhancement/hybrid mode, send the image for visual verification.
               ...(!direct
                 ? [
-                    { inlineData: { mimeType: input.mime, data: Buffer.from(input.bytes).toString('base64') } },
+                    {
+                      inlineData: { mimeType: input.mime, data: Buffer.from(input.bytes).toString('base64') },
+                    },
                     ...(input.preprocessedImage
                       ? [
                           {
@@ -169,6 +172,7 @@ export class GeminiProvider implements PlanIntelligenceProvider {
           ...planGeneration(input.model, pass),
         },
       })
+      rawResponse = response.text
       if (!response.text) throw new ProviderFailure('AI_REFUSED', false)
       let value: unknown
       try {
@@ -190,14 +194,16 @@ export class GeminiProvider implements PlanIntelligenceProvider {
           )
         }
       }
-      const needsInventory = ['source-feature-inventory', 'source-architectural-interpretation'].includes(pass)
+      const needsInventory = ['source-feature-inventory', 'source-architectural-interpretation'].includes(
+        pass,
+      )
       const output = value && typeof value === 'object' ? (value as Record<string, unknown>) : {},
-        inventory = output[pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'],
+        inventory =
+          output[pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'],
         warnings = output.warnings
       if (
         needsInventory &&
-        (!Array.isArray(inventory) ||
-          (!inventory.length && (!Array.isArray(warnings) || !warnings.length)))
+        (!Array.isArray(inventory) || (!inventory.length && (!Array.isArray(warnings) || !warnings.length)))
       )
         throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, [
           `${pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'}: required and empty results require an explicit warning`,
@@ -218,6 +224,13 @@ export class GeminiProvider implements PlanIntelligenceProvider {
         },
       }
     } catch (error) {
+      if (error instanceof ProviderFailure && error.code === 'AI_SCHEMA_MISMATCH')
+        console.log('[AI_SCHEMA_MISMATCH] raw Gemini response', {
+          model: input.model,
+          pass,
+          issues: error.schemaIssues,
+          response: rawResponse,
+        })
       if (error instanceof TypeError)
         log('ai.client_failed', {
           errorName: error.name,

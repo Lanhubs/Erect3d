@@ -151,9 +151,7 @@ export function reconcile(
             feature.id,
             {
               ...feature,
-              representedCandidateIds: [
-                ...new Set(feature.representedCandidateIds.map(resolve)),
-              ],
+              representedCandidateIds: [...new Set(feature.representedCandidateIds.map(resolve))],
             },
           ]),
       ).values(),

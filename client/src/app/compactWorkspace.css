@@ -364,18 +364,83 @@
 
 .drawer-content .source-strip {
   display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px dashed var(--line-strong, #c5cdc2);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(244, 246, 242, 0.85));
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.drawer-content .source-strip.has-source {
+  border-style: solid;
+}
+
+.drawer-content .source-strip.dragging {
+  border-color: var(--accent, #6c462f);
+  background: rgba(108, 70, 47, 0.06);
+  box-shadow: 0 0 0 3px rgba(108, 70, 47, 0.12);
+}
+
+.drawer-content .source-upload-header {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 8px 0;
 }
 
-.drawer-content .source-strip > span {
-  white-space: normal;
+.drawer-content .source-upload-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  background: rgba(108, 70, 47, 0.1);
+  color: var(--accent, #6c462f);
+  font-size: 17px;
+}
+
+.drawer-content .source-upload-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drawer-content .source-upload-meta strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #1f2621);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-content .source-upload-meta span {
+  font-size: 11.5px;
+  color: var(--ink-muted, #5c665f);
   overflow-wrap: anywhere;
-  font-size: 12px;
 }
 
-.drawer-content .source-strip > div {
+.drawer-content .source-upload-actions {
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawer-content .source-upload-actions .file-button,
+.drawer-content .source-upload-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .drawer-content .reconstruction-flow,

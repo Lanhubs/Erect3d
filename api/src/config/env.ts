@@ -35,6 +35,7 @@ const schema = z
     CAD_CONVERT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
     CAD_MAX_ENTITIES: z.coerce.number().int().min(1_000).max(1_000_000).default(200_000),
     DASHSCOPE_API_KEY: optionalText,
+    DASHSCOPE_BASE_URL: optionalText,
     QWEN_MODEL_AGENT: optionalText,
     QWEN_MODEL_REPAIR: optionalText,
     // The build guide's optional AI layer stays off until an operator turns it
@@ -44,7 +45,7 @@ const schema = z
     QWEN_MODEL_FAST: z.string().default('qwen3.8-max'),
     QWEN_MODEL_COMPLEX: z.string().default('qwen3.8-max'),
     AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(25),
-    AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(300000),
+    AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600000).default(600000),
     BACHS_API_KEY: optionalText,
     BACHS_WEBHOOK_SECRET: optionalText,
     BACHS_PRODUCT_PERSONAL: optionalText,

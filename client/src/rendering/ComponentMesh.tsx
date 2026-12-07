@@ -19,7 +19,7 @@ import {
 function getMaterialProps(material: string, color?: string, selected = false) {
   const isMetal = ['steel', 'steel-galvanized', 'aluminium'].includes(material)
   const isGlass = material === 'glass'
-  const baseColor = selected ? '#c5a16c' : (color || '#788584')
+  const baseColor = selected ? '#c5a16c' : color || '#788584'
   return {
     color: isGlass ? '#a6c5e5' : baseColor,
     metalness: isMetal ? 0.6 : 0.1,
@@ -54,7 +54,10 @@ export function ComponentMesh({
 }) {
   const isSelected = selection?.kind === 'component' && selection.id === component.id
   const color = getComponentColor(component, isSelected)
-  const materialProps = useMemo(() => getMaterialProps(component.material, color, isSelected), [component.material, color, isSelected])
+  const materialProps = useMemo(
+    () => getMaterialProps(component.material, color, isSelected),
+    [component.material, color, isSelected],
+  )
 
   const geometry = useMemo(() => {
     switch (component.kind) {

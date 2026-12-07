@@ -38,7 +38,7 @@ export function mountRoutes(app: Hono<ApiEnv>, services: Services) {
   app.use('/api/v1/*', memberTraffic(limits))
   app.route('/api/v1/billing', billingRoutes(db, config))
   app.route('/api/v1/users', userRoutes(db))
-  app.route('/api/v1/teams', teamRoutes(db))
+  app.route('/api/v1/teams', teamRoutes(db, config))
   app.route('/api/v1/projects', projectRoutes(db, config))
   app.route('/api/v1/projects', assistantRoutes(services))
   app.route('/api/v1/projects', buildGuideRoutes(services))

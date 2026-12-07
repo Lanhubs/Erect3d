@@ -213,11 +213,7 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
           current.revision,
         )
         if (action === 'preview') return { ...compiled, revision: current.revision }
-        const converted = persistProjectFeatureDecisions(
-          compiled.document,
-          row.result,
-          input.featureReviews,
-        )
+        const converted = persistProjectFeatureDecisions(compiled.document, row.result, input.featureReviews)
         const changes = compactDocumentChanges(current.document, converted)
         if (!changes.length || changes.length > 512)
           throw new ApiError(422, 'REVIEW_BATCH_SIZE', 'Accept a smaller set of candidates')

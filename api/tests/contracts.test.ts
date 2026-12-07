@@ -63,6 +63,12 @@ test('production environment cannot silently start with insecure TLS or wildcard
     readConfig({ DATABASE_URL: 'postgres://localhost/test', RATE_LIMIT_BACKEND: 'redis' }),
   ).toThrow()
 })
+test('AI timeout defaults to ten minutes and permits that configured maximum', () => {
+  const config = readConfig({ DATABASE_URL: 'postgres://localhost/test' })
+  expect(config.AI_TIMEOUT_MS).toBe(600000)
+  expect(readConfig({ ...config, AI_TIMEOUT_MS: 600000 }).AI_TIMEOUT_MS).toBe(600000)
+  expect(() => readConfig({ ...config, AI_TIMEOUT_MS: 600001 })).toThrow()
+})
 test('realtime only accepts bounded known operations and transient presence', () => {
   expect(messageSchema.safeParse({ type: 'admin.deleteEverything' }).success).toBe(false)
   expect(

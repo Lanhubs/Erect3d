@@ -18,8 +18,7 @@ export function CloudRoute({ route, navigate }: { route: string; navigate: (path
       (planId) => route === `/subscribe/${planId}`,
     ),
     projectId = /^\/(?:projects|cloud)\/(.+)$/.exec(route)?.[1],
-    legacyId =
-      !projectId && !backendPlanId && !['/projects', '/cloud'].includes(route) ? route.slice(1) : ''
+    legacyId = !projectId && !backendPlanId && !['/projects', '/cloud'].includes(route) ? route.slice(1) : ''
   useEffect(() => {
     void refreshAccount()
   }, [])
@@ -61,9 +60,11 @@ export function CloudRoute({ route, navigate }: { route: string; navigate: (path
     return (
       <Suspense
         fallback={
-          <main className="cloud-page">
-            <LoadingState label="Opening your project" detail="Preparing the saved building and workspace." />
-          </main>
+          <LoadingState
+            fullscreen
+            label="Opening your project"
+            detail="Preparing the saved building and workspace."
+          />
         }
       >
         <CloudWorkspace

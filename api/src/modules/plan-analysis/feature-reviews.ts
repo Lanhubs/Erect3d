@@ -1,8 +1,4 @@
-import {
-  featureDecisionKey,
-  featureInventory,
-  type FeatureReview,
-} from '../../contracts/feature-inventory'
+import { featureDecisionKey, featureInventory, type FeatureReview } from '../../contracts/feature-inventory'
 import type { Project } from '../../contracts/project'
 import { ApiError } from '../../security/errors'
 

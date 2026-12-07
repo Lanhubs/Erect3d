@@ -130,9 +130,7 @@ test('a separately configured bounded repair records its actual model and invali
   expect(seen[1].levelContext?.selected.id).toBe(level.id)
   const calls: { model: string; usage: { totalTokens: number } }[] =
     await h.db`SELECT model,usage FROM ai_calls WHERE analysis_id=${analysisId} ORDER BY id`
-  expect(calls.map((call) => call.model).sort()).toEqual(
-    [h.config.QWEN_MODEL_PLAN, 'qwen3.8-max'].sort(),
-  )
+  expect(calls.map((call) => call.model).sort()).toEqual([h.config.QWEN_MODEL_PLAN, 'qwen3.8-max'].sort())
   expect(calls.every((call) => call.usage.totalTokens === 7)).toBe(true)
   const [analysis] = await h.db`SELECT status,result FROM analyses WHERE id=${analysisId}`
   expect(analysis.status).toBe('ready')

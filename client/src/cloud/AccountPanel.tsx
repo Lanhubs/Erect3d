@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { refreshAccount, signIn, signOut, useAccount } from './account'
 import { registrationEnabled } from './config'
 import type { User } from './account'
+import { AiCreditsBadge } from './AiCreditsBadge'
 export function AccountPanel({ user: propUser }: { user?: User | null } = {}) {
   const accountState = useAccount()
   const { checking, error: sessionError } = accountState
@@ -37,6 +38,7 @@ export function AccountPanel({ user: propUser }: { user?: User | null } = {}) {
           {restName && <span className="account-name-rest"> {restName}</span>}
           <span className="account-email"> · {user.email}</span>
         </span>
+        <AiCreditsBadge />
         <button disabled={busy} onClick={() => void submit(signOut)}>
           Sign out
         </button>

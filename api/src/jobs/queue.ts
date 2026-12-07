@@ -89,7 +89,8 @@ export async function fail(db: Database, job: Job, code: string, retry: boolean)
 }
 export async function recoverExhausted(db: Database, requestedId?: string) {
   await db.begin(async (tx) => {
-    const exhausted = await tx`UPDATE jobs SET status='failed',failure_code='LEASE_EXHAUSTED',completed_at=now()
+    const exhausted =
+      await tx`UPDATE jobs SET status='failed',failure_code='LEASE_EXHAUSTED',completed_at=now()
       WHERE status='running' AND lease_expires_at<now() AND attempts>=max_attempts
       AND (${requestedId || null}::text IS NULL OR id=${requestedId || null}) RETURNING id`
     for (const job of exhausted) await releaseOperationCreditTx(tx, 'job', job.id)

@@ -4744,9 +4744,7 @@
       ],
       "status": "needs-review",
       "evidence": "15 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_1",
@@ -4765,9 +4763,7 @@
       ],
       "status": "needs-review",
       "evidence": "15 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_2",
@@ -4786,9 +4782,7 @@
       ],
       "status": "needs-review",
       "evidence": "15 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_3",
@@ -4807,9 +4801,7 @@
       ],
       "status": "needs-review",
       "evidence": "15 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_4",
@@ -4828,9 +4820,7 @@
       ],
       "status": "needs-review",
       "evidence": "12 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_5",
@@ -4849,9 +4839,7 @@
       ],
       "status": "needs-review",
       "evidence": "12 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_6",
@@ -4870,9 +4858,7 @@
       ],
       "status": "needs-review",
       "evidence": "12 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_7",
@@ -4891,9 +4877,7 @@
       ],
       "status": "needs-review",
       "evidence": "12 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_dash_8",
@@ -4912,9 +4896,7 @@
       ],
       "status": "needs-review",
       "evidence": "4 regularly spaced native dash segments; may indicate an overhead, hidden or annotation line",
-      "uncertaintyNotes": [
-        "Line style is measured; architectural meaning and dimensions require review"
-      ]
+      "uncertaintyNotes": ["Line style is measured; architectural meaning and dimensions require review"]
     },
     {
       "id": "cv_feature_0",

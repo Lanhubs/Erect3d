@@ -1,11 +1,15 @@
-fix: remove ReconstructionProgress popover - reconstruction now silent
+fix: Qwen 3.8 Max thinking mode and realistic architecture prompts
 
-Removed the unwanted progress popover (Upload/Reconstruct/3D model steps) that appeared when clicking 'Reconstruct in 3D'. The reconstruction now happens silently in background.
+Critical fixes:
+- qwen-fetch.ts: enable_thinking was set to FALSE, causing Qwen to rush without reasoning. Changed to TRUE.
+- qwen.ts: Completely rewrote system prompt with strict architectural rules:
+  * ONE CENTERLINE PER WALL - no parallel duplicate walls
+  * WALLS MEET AT CORNERS - no gaps, no floating endpoints
+  * FURNITURE IS NOT WALLS - furniture stays as furniture entities
+  * DOORS WHERE THEY SHOULD BE - door leaves/swings are openings
+  * COMPACT BUILDINGS - actual house envelope only, no page-bound stretching
+  * NO REDUNDANCY - each element appears exactly once
+  * REALISTIC HEIGHTS - 2.4-2.8m residential
+  * Take time to reason (enable_thinking via qwen-fetch)
 
-Changes:
-- Removed ReconstructionProgress component from WorkspaceDock
-- Removed showDetails callback from CloudWorkspace/WorkspaceDock
-- Removed reconstructionContext import
-- Cleaned up CloudWorkspace.tsx showDetails callback
-
-The reconstruction still runs when clicking 'Reconstruct in 3D' - it just no longer shows the progress popover.
+The reconstruction now uses Qwen's thinking mode for careful architectural reasoning.

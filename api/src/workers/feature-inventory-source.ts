@@ -33,10 +33,7 @@ function generatedEntities(project?: Project) {
     for (const system of building.systems?.systems || []) {
       systems.add(system.id)
       if (system.sourceCandidateId)
-        entities.set(system.sourceCandidateId, [
-          ...(entities.get(system.sourceCandidateId) || []),
-          system.id,
-        ])
+        entities.set(system.sourceCandidateId, [...(entities.get(system.sourceCandidateId) || []), system.id])
     }
   return { entities, systems }
 }
@@ -132,7 +129,9 @@ export function buildSourceInventory({
   for (const label of proposal.sourceText?.items || []) {
     const reading = readings.get(label.id),
       linkedCandidates = reading?.candidateIds || [],
-      generatedEntityIds = linkedCandidates.flatMap((candidateId) => generated.entities.get(candidateId) || []),
+      generatedEntityIds = linkedCandidates.flatMap(
+        (candidateId) => generated.entities.get(candidateId) || [],
+      ),
       sourceBounds = label.bounds,
       status: FeatureInventoryEntry['status'] =
         reading && ['dimension', 'annotation', 'title', 'site'].includes(reading.role)
@@ -155,7 +154,9 @@ export function buildSourceInventory({
       relatedFeatureIds: linkedCandidates,
       confidence: label.confidence,
       evidence: `Source text: ${label.text}`,
-      uncertaintyNotes: reading ? [reading.reason] : ['No architectural interpretation is linked to this label.'],
+      uncertaintyNotes: reading
+        ? [reading.reason]
+        : ['No architectural interpretation is linked to this label.'],
       status,
       generatedEntityIds,
     })

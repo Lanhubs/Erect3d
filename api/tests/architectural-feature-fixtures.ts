@@ -128,7 +128,14 @@ export function candidates() {
   return [
     ['room-candidate', 'room', polygon],
     ['column-candidate', 'column', [{ x: 0.32, y: 0.32 }]],
-    ['wall-candidate', 'wall', [{ x: 0.1, y: 0.4 }, { x: 0.4, y: 0.4 }]],
+    [
+      'wall-candidate',
+      'wall',
+      [
+        { x: 0.1, y: 0.4 },
+        { x: 0.4, y: 0.4 },
+      ],
+    ],
     [
       'stair-candidate',
       'stair',

@@ -102,10 +102,9 @@ export type FeatureInventoryEntry = z.infer<typeof featureInventoryEntry>
 export type SourceAuditFinding = z.infer<typeof sourceAuditFinding>
 export type FeatureReview = z.infer<typeof featureReview>
 
-export function featureDecisionKey(entry: Pick<
-  FeatureInventoryEntry,
-  'id' | 'sourceId' | 'category' | 'subtype' | 'sourceBounds'
->) {
+export function featureDecisionKey(
+  entry: Pick<FeatureInventoryEntry, 'id' | 'sourceId' | 'category' | 'subtype' | 'sourceBounds'>,
+) {
   const bounds = entry.sourceBounds
     ? [entry.sourceBounds.x, entry.sourceBounds.y, entry.sourceBounds.width, entry.sourceBounds.height]
         .map((value) => value.toFixed(3))

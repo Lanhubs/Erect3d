@@ -1,4 +1,10 @@
-import type { Point, ArchitecturalComponent, ComponentKind, BeamProfile, ColumnProfile } from '../domain/types'
+import type {
+  Point,
+  ArchitecturalComponent,
+  ComponentKind,
+  BeamProfile,
+  ColumnProfile,
+} from '../domain/types'
 import { distance } from './math'
 import { uid } from '../domain/types'
 import { BufferGeometry, BoxGeometry } from 'three'
@@ -20,15 +26,7 @@ export type {
 } from '../domain/types'
 
 export const ComponentCategories = {
-  structural: [
-    'beam',
-    'column',
-    'lintel',
-    'structural-frame',
-    'foundation',
-    'footing',
-    'brace',
-  ],
+  structural: ['beam', 'column', 'lintel', 'structural-frame', 'foundation', 'footing', 'brace'],
   architectural: [
     'parapet',
     'cantilever',
@@ -43,23 +41,8 @@ export const ComponentCategories = {
     'louvers',
     'architectural-screen',
   ],
-  circulation: [
-    'straight-stair',
-    'l-stair',
-    'u-stair',
-    'spiral-stair',
-    'stair-landing',
-    'ramp',
-  ],
-  site: [
-    'retaining-wall',
-    'boundary-wall',
-    'fence',
-    'gate',
-    'porch',
-    'external-platform',
-    'entrance-steps',
-  ],
+  circulation: ['straight-stair', 'l-stair', 'u-stair', 'spiral-stair', 'stair-landing', 'ramp'],
+  site: ['retaining-wall', 'boundary-wall', 'fence', 'gate', 'porch', 'external-platform', 'entrance-steps'],
 }
 
 export const ComponentLabels: Record<ComponentKind, string> = {
@@ -189,7 +172,7 @@ export function createBeam(
   levelId: string,
   start: Point,
   end: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const length = distance(start, end)
   return {
@@ -219,7 +202,7 @@ export function createBeam(
 export function createColumn(
   levelId: string,
   position: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   return {
     id: uid('column'),
@@ -232,7 +215,21 @@ export function createColumn(
     width: options.width ?? 0.3,
     depth: options.depth ?? 0.3,
     height: options.height ?? 3.0,
-    profile: (['rectangular', 'square', 'circular', 'i-section', 't-section', 'channel', 'hollow-rectangular', 'hollow-square', 'hollow-circular'] as const).includes(options.profile ?? 'rectangular') ? (options.profile as ColumnProfile) : ('rectangular' as ColumnProfile),
+    profile: (
+      [
+        'rectangular',
+        'square',
+        'circular',
+        'i-section',
+        't-section',
+        'channel',
+        'hollow-rectangular',
+        'hollow-square',
+        'hollow-circular',
+      ] as const
+    ).includes(options.profile ?? 'rectangular')
+      ? (options.profile as ColumnProfile)
+      : ('rectangular' as ColumnProfile),
     material: options.material ?? 'reinforced-concrete',
     color: options.color,
     visible: options.visible ?? true,
@@ -250,7 +247,7 @@ export function createLintel(
   start: Point,
   end: Point,
   openingId: string,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const length = distance(start, end)
   return {
@@ -283,7 +280,7 @@ export function createParapet(
   levelId: string,
   start: Point,
   end: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const length = distance(start, end)
   return {
@@ -314,7 +311,7 @@ export function createCantilever(
   start: Point,
   projection: number,
   width: number,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const angle = options.rotation ?? 0
   const end = {
@@ -349,7 +346,7 @@ export function createBalcony(
   start: Point,
   end: Point,
   projection: number,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   return {
     id: uid('balcony'),
@@ -379,7 +376,7 @@ export function createCanopy(
   start: Point,
   end: Point,
   depth: number,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   return {
     id: uid('canopy'),
@@ -408,9 +405,9 @@ export function createStraightStair(
   levelId: string,
   start: Point,
   direction: number,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
-  const totalRun = options.treadDepth ? (options.treadDepth * (options.riserCount ?? 16)) : 4.5
+  const totalRun = options.treadDepth ? options.treadDepth * (options.riserCount ?? 16) : 4.5
   const end = {
     x: start.x + Math.cos(direction) * totalRun,
     z: start.z + Math.sin(direction) * totalRun,
@@ -447,7 +444,7 @@ export function createStraightStair(
 export function createSpiralStair(
   levelId: string,
   position: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   return {
     id: uid('spiral-stair'),
@@ -480,7 +477,7 @@ export function createRetainingWall(
   levelId: string,
   start: Point,
   end: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const length = distance(start, end)
   return {
@@ -509,7 +506,7 @@ export function createFoundation(
   levelId: string,
   start: Point,
   end: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const length = distance(start, end)
   return {
@@ -538,7 +535,7 @@ export function createFoundation(
 export function createFooting(
   levelId: string,
   position: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   return {
     id: uid('footing'),
@@ -567,7 +564,7 @@ export function createRamp(
   levelId: string,
   start: Point,
   end: Point,
-  options: Partial<ArchitecturalComponent> = {}
+  options: Partial<ArchitecturalComponent> = {},
 ): ArchitecturalComponent {
   const startElev = options.startElevation ?? 0
   const endElev = options.endElevation ?? 1.0
@@ -610,13 +607,34 @@ export function createBeamGeometry(component: ArchitecturalComponent): BufferGeo
 
   switch (profile) {
     case 'i-section':
-      geometry = createISectionGeometry(length, width, height, component.flangeWidth, component.flangeThickness, component.webThickness)
+      geometry = createISectionGeometry(
+        length,
+        width,
+        height,
+        component.flangeWidth,
+        component.flangeThickness,
+        component.webThickness,
+      )
       break
     case 't-section':
-      geometry = createTSectionGeometry(length, width, height, component.flangeWidth, component.flangeThickness, component.webThickness)
+      geometry = createTSectionGeometry(
+        length,
+        width,
+        height,
+        component.flangeWidth,
+        component.flangeThickness,
+        component.webThickness,
+      )
       break
     case 'channel':
-      geometry = createChannelGeometry(length, width, height, component.flangeWidth, component.flangeThickness, component.webThickness)
+      geometry = createChannelGeometry(
+        length,
+        width,
+        height,
+        component.flangeWidth,
+        component.flangeThickness,
+        component.webThickness,
+      )
       break
     case 'hollow-rectangular':
       geometry = createHollowRectGeometry(length, width, height, component.innerWidth, component.innerHeight)
@@ -644,7 +662,7 @@ function createISectionGeometry(
   height: number,
   flangeWidth?: number,
   flangeThickness?: number,
-  webThickness?: number
+  webThickness?: number,
 ): BufferGeometry {
   const fw = flangeWidth ?? 0.2
   const ft = flangeThickness ?? 0.015
@@ -682,7 +700,7 @@ function createTSectionGeometry(
   height: number,
   flangeWidth?: number,
   flangeThickness?: number,
-  webThickness?: number
+  webThickness?: number,
 ): BufferGeometry {
   const fw = flangeWidth ?? 0.2
   const ft = flangeThickness ?? 0.015
@@ -714,7 +732,7 @@ function createChannelGeometry(
   height: number,
   flangeWidth?: number,
   flangeThickness?: number,
-  webThickness?: number
+  webThickness?: number,
 ): BufferGeometry {
   const fw = flangeWidth ?? 0.1
   const ft = flangeThickness ?? 0.01
@@ -747,7 +765,7 @@ function createHollowRectGeometry(
   width: number,
   height: number,
   innerWidth?: number,
-  innerHeight?: number
+  innerHeight?: number,
 ): BufferGeometry {
   const iw = innerWidth ?? width * 0.6
   const ih = innerHeight ?? height * 0.6
@@ -779,7 +797,7 @@ function createHollowRectGeometry(
 function createHollowCircularGeometry(
   length: number,
   diameter: number,
-  innerDiameter?: number
+  innerDiameter?: number,
 ): BufferGeometry {
   const od = diameter
   const id = innerDiameter ?? od * 0.6
@@ -788,7 +806,7 @@ function createHollowCircularGeometry(
     // Can't easily do hollow cylinder in Three.js without CSG, use tube approach
     const curve = new THREE.LineCurve3(
       new THREE.Vector3(0, -length / 2, 0),
-      new THREE.Vector3(0, length / 2, 0)
+      new THREE.Vector3(0, length / 2, 0),
     )
     return new THREE.TubeGeometry(curve, 24, od / 2, 8, false)
   }
@@ -811,11 +829,18 @@ export function createColumnGeometry(component: ArchitecturalComponent): BufferG
         (component.diameter ?? width) / 2,
         (component.diameter ?? width) / 2,
         height,
-        16
+        16,
       )
     case 'i-section':
       // Reuse I-section but vertical
-      const geom = createISectionGeometry(height, width, depth, component.flangeWidth, component.flangeThickness, component.webThickness)
+      const geom = createISectionGeometry(
+        height,
+        width,
+        depth,
+        component.flangeWidth,
+        component.flangeThickness,
+        component.webThickness,
+      )
       geom.rotateX(Math.PI / 2)
       return geom
     case 'hollow-rectangular':
@@ -941,7 +966,11 @@ export function snapToGrid(point: Point, step: number): Point {
   }
 }
 
-export function findNearestWallEnd(point: Point, walls: Wall[], tolerance: number): { wallId: string; point: Point; isStart: boolean } | null {
+export function findNearestWallEnd(
+  point: Point,
+  walls: Wall[],
+  tolerance: number,
+): { wallId: string; point: Point; isStart: boolean } | null {
   let best: { wallId: string; point: Point; isStart: boolean; dist: number } | null = null
   for (const wall of walls) {
     const distStart = Math.hypot(point.x - wall.start.x, point.z - wall.start.z)
@@ -956,7 +985,12 @@ export function findNearestWallEnd(point: Point, walls: Wall[], tolerance: numbe
   return best ? { wallId: best.wallId, point: best.point, isStart: best.isStart } : null
 }
 
-export function findNearestOpening(point: Point, doors: Door[], windows: WindowUnit[], tolerance: number): { id: string; kind: 'door' | 'window'; point: Point } | null {
+export function findNearestOpening(
+  point: Point,
+  doors: Door[],
+  windows: WindowUnit[],
+  tolerance: number,
+): { id: string; kind: 'door' | 'window'; point: Point } | null {
   let best: { id: string; kind: 'door' | 'window'; point: Point; dist: number } | null = null
   for (const door of doors) {
     const dist = Math.hypot(point.x - door.offset, point.z - door.offset) // Simplified
@@ -977,7 +1011,10 @@ export function findNearestOpening(point: Point, doors: Door[], windows: WindowU
 // Relationship Validation
 // ============================================================================
 
-export function validateBeamColumnConnection(beam: ArchitecturalComponent, column: ArchitecturalComponent): boolean {
+export function validateBeamColumnConnection(
+  beam: ArchitecturalComponent,
+  column: ArchitecturalComponent,
+): boolean {
   if (!beam.end || !beam.start) return false
   const beamEnd = beam.end
   const columnPos = column.position ?? column.start
@@ -992,7 +1029,10 @@ export function validateBeamWallConnection(beam: ArchitecturalComponent, _wall: 
   return true
 }
 
-export function validateComponentRelationships(component: ArchitecturalComponent, level: any): { valid: boolean; errors: string[] } {
+export function validateComponentRelationships(
+  component: ArchitecturalComponent,
+  level: any,
+): { valid: boolean; errors: string[] } {
   const errors: string[] = []
   if (!component.relationships) return { valid: true, errors: [] }
 

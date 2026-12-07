@@ -10,7 +10,7 @@ if (process.env.LIVE_QWEN_CONFIRM !== 'yes')
 if (!config.DASHSCOPE_API_KEY) throw new Error('Configure DASHSCOPE_API_KEY before running the live AI check')
 const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="white"/><path d="M40 240V40H260V240H170 M130 240H40" fill="none" stroke="black" stroke-width="7"/><path d="M130 240V200 M130 200Q170 200 170 240" fill="none" stroke="black" stroke-width="1"/></svg>`
 const bytes = await sharp(Buffer.from(drawing)).png().toBuffer()
-const provider = new QwenProvider(config.DASHSCOPE_API_KEY)
+const provider = new QwenProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
 const pass = process.env.LIVE_AI_PASS === 'global-understanding' ? 'global-understanding' : 'structure'
 const result = await provider.interpret(
   {

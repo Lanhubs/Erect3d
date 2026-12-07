@@ -1,4 +1,15 @@
-import type { ArchitecturalComponent, Level, Selection, ComponentKind, ComponentMaterial, BeamProfile, ColumnProfile, FoundationType, StairForm, AttachmentType } from '../../domain/types'
+import type {
+  ArchitecturalComponent,
+  Level,
+  Selection,
+  ComponentKind,
+  ComponentMaterial,
+  BeamProfile,
+  ColumnProfile,
+  FoundationType,
+  StairForm,
+  AttachmentType,
+} from '../../domain/types'
 import { useProject } from '../../state/project'
 
 const componentKinds: ComponentKind[] = [
@@ -71,13 +82,7 @@ const columnProfiles: ColumnProfile[] = [
   'hollow-circular',
 ]
 
-const foundationTypes: FoundationType[] = [
-  'strip',
-  'pad',
-  'raft',
-  'pile-cap',
-  'pier',
-]
+const foundationTypes: FoundationType[] = ['strip', 'pad', 'raft', 'pile-cap', 'pier']
 
 const stairForms: StairForm[] = ['straight', 'L', 'U', 'spiral']
 
@@ -107,7 +112,14 @@ function dimension(
 
 function profileDimension(
   label: string,
-  key: 'flangeWidth' | 'flangeThickness' | 'webThickness' | 'innerWidth' | 'innerHeight' | 'diameter' | 'innerDiameter',
+  key:
+    | 'flangeWidth'
+    | 'flangeThickness'
+    | 'webThickness'
+    | 'innerWidth'
+    | 'innerHeight'
+    | 'diameter'
+    | 'innerDiameter',
   detail: ArchitecturalComponent,
   update: (change: Partial<ArchitecturalComponent>) => void,
   min = 0.01,
@@ -182,7 +194,10 @@ export function ComponentInspector({
         </label>
         <label className="inspector-field">
           <span>Type</span>
-          <select value={component.kind} onChange={(event) => update({ kind: event.target.value as ComponentKind })}>
+          <select
+            value={component.kind}
+            onChange={(event) => update({ kind: event.target.value as ComponentKind })}
+          >
             {componentKinds.map((kind) => (
               <option key={kind} value={kind}>
                 {kind}
@@ -192,7 +207,10 @@ export function ComponentInspector({
         </label>
         <label className="inspector-field">
           <span>Material</span>
-          <select value={component.material} onChange={(event) => update({ material: event.target.value as ComponentMaterial })}>
+          <select
+            value={component.material}
+            onChange={(event) => update({ material: event.target.value as ComponentMaterial })}
+          >
             {materials.map((material) => (
               <option key={material} value={material}>
                 {material}
@@ -228,7 +246,9 @@ export function ComponentInspector({
           if (!component[pointName]) return null
           return (['x', 'z'] as const).map((axis) => (
             <label className="inspector-field" key={`${pointName}:${axis}`}>
-              <span>{pointName} {axis.toUpperCase()} · m</span>
+              <span>
+                {pointName} {axis.toUpperCase()} · m
+              </span>
               <input
                 type="number"
                 step="0.05"
@@ -250,7 +270,10 @@ export function ComponentInspector({
           <div>
             <label className="inspector-field">
               <span>Profile</span>
-              <select value={component.profile ?? 'rectangular'} onChange={(event) => update({ profile: event.target.value as BeamProfile })}>
+              <select
+                value={component.profile ?? 'rectangular'}
+                onChange={(event) => update({ profile: event.target.value as BeamProfile })}
+              >
                 {beamProfiles.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -267,7 +290,10 @@ export function ComponentInspector({
           <div>
             <label className="inspector-field">
               <span>Profile</span>
-              <select value={component.profile ?? 'rectangular'} onChange={(event) => update({ profile: event.target.value as ColumnProfile })}>
+              <select
+                value={component.profile ?? 'rectangular'}
+                onChange={(event) => update({ profile: event.target.value as ColumnProfile })}
+              >
                 {columnProfiles.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -288,7 +314,10 @@ export function ComponentInspector({
           <div>
             <label className="inspector-field">
               <span>Foundation type</span>
-              <select value={component.foundationType ?? 'strip'} onChange={(event) => update({ foundationType: event.target.value as FoundationType })}>
+              <select
+                value={component.foundationType ?? 'strip'}
+                onChange={(event) => update({ foundationType: event.target.value as FoundationType })}
+              >
                 {foundationTypes.map((f) => (
                   <option key={f} value={f}>
                     {f}
@@ -310,7 +339,10 @@ export function ComponentInspector({
           <div>
             <label className="inspector-field">
               <span>Stair form</span>
-              <select value={component.form ?? 'straight'} onChange={(event) => update({ form: event.target.value as StairForm })}>
+              <select
+                value={component.form ?? 'straight'}
+                onChange={(event) => update({ form: event.target.value as StairForm })}
+              >
                 {stairForms.map((f) => (
                   <option key={f} value={f}>
                     {f}
@@ -324,11 +356,17 @@ export function ComponentInspector({
             {dimension('Landing width', 'landingWidth', component, update, 0.1)}
             <label className="inspector-field">
               <span>From level</span>
-              <input value={component.fromLevelId ?? ''} onChange={(event) => update({ fromLevelId: event.target.value })} />
+              <input
+                value={component.fromLevelId ?? ''}
+                onChange={(event) => update({ fromLevelId: event.target.value })}
+              />
             </label>
             <label className="inspector-field">
               <span>To level</span>
-              <input value={component.toLevelId ?? ''} onChange={(event) => update({ toLevelId: event.target.value })} />
+              <input
+                value={component.toLevelId ?? ''}
+                onChange={(event) => update({ toLevelId: event.target.value })}
+              />
             </label>
           </div>
         )}
@@ -342,7 +380,10 @@ export function ComponentInspector({
           <div>
             <label className="inspector-field">
               <span>Foundation type</span>
-              <select value={component.foundationType ?? 'strip'} onChange={(event) => update({ foundationType: event.target.value as FoundationType })}>
+              <select
+                value={component.foundationType ?? 'strip'}
+                onChange={(event) => update({ foundationType: event.target.value as FoundationType })}
+              >
                 {foundationTypes.map((f) => (
                   <option key={f} value={f}>
                     {f}
@@ -359,19 +400,25 @@ export function ComponentInspector({
             <div key={idx} className="relationship-row">
               <label className="inspector-field">
                 <span>Target ID</span>
-                <input value={rel.targetId} onChange={(event) => {
-                  const rels = [...(component.relationships || [])]
-                  rels[idx] = { ...rels[idx], targetId: event.target.value }
-                  update({ relationships: rels })
-                }} />
+                <input
+                  value={rel.targetId}
+                  onChange={(event) => {
+                    const rels = [...(component.relationships || [])]
+                    rels[idx] = { ...rels[idx], targetId: event.target.value }
+                    update({ relationships: rels })
+                  }}
+                />
               </label>
               <label className="inspector-field">
                 <span>Kind</span>
-                <select value={rel.targetKind} onChange={(event) => {
-                  const rels = [...(component.relationships || [])]
-                  rels[idx] = { ...rels[idx], targetKind: event.target.value as any }
-                  update({ relationships: rels })
-                }}>
+                <select
+                  value={rel.targetKind}
+                  onChange={(event) => {
+                    const rels = [...(component.relationships || [])]
+                    rels[idx] = { ...rels[idx], targetKind: event.target.value as any }
+                    update({ relationships: rels })
+                  }}
+                >
                   <option value="wall">Wall</option>
                   <option value="column">Column</option>
                   <option value="beam">Beam</option>
@@ -382,31 +429,56 @@ export function ComponentInspector({
               </label>
               <label className="inspector-field">
                 <span>Attachment</span>
-                <select value={rel.attachmentType} onChange={(event) => {
-                  const rels = [...(component.relationships || [])]
-                  rels[idx] = { ...rels[idx], attachmentType: event.target.value as AttachmentType }
-                  update({ relationships: rels })
-                }}>
+                <select
+                  value={rel.attachmentType}
+                  onChange={(event) => {
+                    const rels = [...(component.relationships || [])]
+                    rels[idx] = { ...rels[idx], attachmentType: event.target.value as AttachmentType }
+                    update({ relationships: rels })
+                  }}
+                >
                   {attachmentTypes.map((a) => (
-                    <option key={a} value={a}>{a}</option>
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
                   ))}
                 </select>
               </label>
               <label className="inspector-field">
                 <span>Offset</span>
-                <input type="number" step="0.05" value={rel.offset ?? 0} onChange={(event) => {
-                  const rels = [...(component.relationships || [])]
-                  rels[idx] = { ...rels[idx], offset: Number(event.target.value) }
-                  update({ relationships: rels })
-                }} />
+                <input
+                  type="number"
+                  step="0.05"
+                  value={rel.offset ?? 0}
+                  onChange={(event) => {
+                    const rels = [...(component.relationships || [])]
+                    rels[idx] = { ...rels[idx], offset: Number(event.target.value) }
+                    update({ relationships: rels })
+                  }}
+                />
               </label>
-              <button className="delete-button" onClick={() => {
-                const rels = component.relationships?.filter((_, i) => i !== idx) || []
-                update({ relationships: rels })
-              }}>Remove</button>
+              <button
+                className="delete-button"
+                onClick={() => {
+                  const rels = component.relationships?.filter((_, i) => i !== idx) || []
+                  update({ relationships: rels })
+                }}
+              >
+                Remove
+              </button>
             </div>
           ))}
-          <button className="add-button" onClick={() => update({ relationships: [...(component.relationships || []), { targetId: '', targetKind: 'wall', attachmentType: 'fixed' }] })}>
+          <button
+            className="add-button"
+            onClick={() =>
+              update({
+                relationships: [
+                  ...(component.relationships || []),
+                  { targetId: '', targetKind: 'wall', attachmentType: 'fixed' },
+                ],
+              })
+            }
+          >
             Add relationship
           </button>
         </div>

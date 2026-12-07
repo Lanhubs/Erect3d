@@ -1,8 +1,5 @@
 import { expect, test } from 'bun:test'
-import {
-  compactReconstructionSchema,
-  expandReconstruction,
-} from '../src/modules/ai/compact-reconstruction'
+import { compactReconstructionSchema, expandReconstruction } from '../src/modules/ai/compact-reconstruction'
 import { analysisPasses } from '../src/modules/ai/passes'
 const source = {
   buildingType: 'arena',

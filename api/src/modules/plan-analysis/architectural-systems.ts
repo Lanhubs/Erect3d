@@ -163,6 +163,9 @@ export function applyArchitecturalSystems(
             'ARCHITECTURE_DIMENSIONS_REQUIRED',
             `${requirement.name} requires a profile, projection, section and spacing.`,
           )
+        const thickness = p.thickness || 0.2
+        const maxCanopyHeight =
+          level.autoRoof || level.roof ? Math.max(2.1, level.floorToFloorHeight - thickness - 0.15) : p.height
         system = {
           ...base,
           kind: requirement.kind,
@@ -172,9 +175,9 @@ export function applyArchitecturalSystems(
           side: requirement.side || 'left',
           path: points.slice(0, 2),
           ...(points.length >= 3 ? { footprint: points } : {}),
-          height: p.height,
+          height: requirement.profile === 'canopy' ? Math.min(p.height, maxCanopyHeight) : p.height,
           depth: p.depth,
-          thickness: p.thickness,
+          thickness,
           spacing: p.spacing,
           ...(candidate.curve
             ? {

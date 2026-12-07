@@ -14,7 +14,7 @@ import { assistantEvent } from './events'
 import { assistantModel } from './provider'
 import { resolveAssistantFloor } from '../../../../client/src/domain/assistantFloor'
 import { creationScope } from '../../../../client/src/domain/assistantCreation'
-import { billingEnforced, reserveOperationCredit } from '../billing/credits'
+import { billingEnforced, enforceDailyLimitIfUnbilled, reserveOperationCredit } from '../billing/credits'
 export async function requestAssistant(
   db: Database,
   config: Config,
@@ -66,11 +66,7 @@ export async function requestAssistant(
       throw new ApiError(409, 'ASSISTANT_BUSY', 'A request is already running in this project', {
         runId: active.id,
       })
-    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`ai-quota:${actor.id}`},0))`
-    const [usage] =
-      await tx`SELECT count(*)::int AS count FROM ai_usage WHERE actor_id=${actor.id} AND created_at>now()-interval '24 hours'`
-    if (usage.count >= config.AI_DAILY_LIMIT)
-      throw new ApiError(429, 'AI_QUOTA', 'Your daily design allowance is used')
+    await enforceDailyLimitIfUnbilled(tx, config, actor.id, 'Your daily design allowance is used')
     const runId = await enqueue(tx, actor, projectId, 'assistant.edit', { ...input, scope }, requestId)
     if (billingEnforced(config)) await reserveOperationCredit(tx, actor.id, 'create', 'job', runId)
     await tx`UPDATE jobs SET max_attempts=1 WHERE id=${runId}`

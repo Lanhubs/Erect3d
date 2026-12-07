@@ -46,9 +46,16 @@ export function ProposalModelPreview({
   const [open, setOpen] = useState(Boolean(serverOnly && serverRequest && autoOpen)),
     [enhanced, setEnhanced] = useState(true),
     [roof, setRoof] = useState(!serverOnly || designs.length > 0)
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (autoOpen && serverOnly && serverRequest && !acceptedModel && !autoOpened.current) {
+      autoOpened.current = true
+      setOpen(true)
+    }
+  }, [autoOpen, serverOnly, serverRequest, acceptedModel])
   const dialog = useRef<HTMLElement>(null),
     trigger = useRef<HTMLButtonElement>(null)
-  useOverlay(dialog, open, () => setOpen(false))
+  useOverlay(dialog, open, () => setOpen(false), true, true, true, true)
   const [serverModel, setServerModel] = useState<Project>(),
     [serverError, setServerError] = useState('')
   const requestKey = serverRequest ? JSON.stringify(serverRequest) : ''

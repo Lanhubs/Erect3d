@@ -4,10 +4,7 @@ import { assertBuildingScope } from './building-scope'
 import { anchorRoomScale } from '../plan-analysis/room-scale'
 import { canonicalLabelReadings } from './label-wire'
 import { validateArchitecturalInterpretation } from './architectural-interpretation'
-import {
-  assertInventoryCoverage,
-  assertPreGenerationInventory,
-} from './source-feature-inventory'
+import { assertInventoryCoverage, assertPreGenerationInventory } from './source-feature-inventory'
 import type { Candidate, Intelligence } from '../../contracts/analysis'
 import type { SourceText } from '../../contracts/source-text'
 

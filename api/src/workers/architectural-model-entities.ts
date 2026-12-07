@@ -43,10 +43,12 @@ function entity(
   return {
     ...base,
     ...(base.worldPoints
-      ? { points: base.worldPoints.flatMap((point) => {
-          const mapped = sourcePoint(point, project, levelId, dimensions)
-          return mapped ? [mapped] : []
-        }) }
+      ? {
+          points: base.worldPoints.flatMap((point) => {
+            const mapped = sourcePoint(point, project, levelId, dimensions)
+            return mapped ? [mapped] : []
+          }),
+        }
       : {}),
   }
 }
@@ -62,7 +64,10 @@ function openingPoint(
   const length = Math.hypot(wall.end.x - wall.start.x, wall.end.z - wall.start.z)
   if (!length) return undefined
   const ratio = (offset + width / 2) / length
-  return { x: wall.start.x + (wall.end.x - wall.start.x) * ratio, z: wall.start.z + (wall.end.z - wall.start.z) * ratio }
+  return {
+    x: wall.start.x + (wall.end.x - wall.start.x) * ratio,
+    z: wall.start.z + (wall.end.z - wall.start.z) * ratio,
+  }
 }
 
 export function architecturalModelEntities(
@@ -138,8 +143,7 @@ export function architecturalModelEntities(
       sourceCandidateId: system.sourceCandidateId,
       relatedFeatureIds: system.relatedFeatureIds,
     }
-    if (system.kind === 'spiral-stair')
-      add({ ...base, kind: 'stair', worldPoints: [system.center] })
+    if (system.kind === 'spiral-stair') add({ ...base, kind: 'stair', worldPoints: [system.center] })
     else if (system.kind === 'articulation') {
       const kind =
         system.profile === 'canopy' || system.profile === 'pergola' || system.profile === 'veranda'
@@ -155,8 +159,7 @@ export function architecturalModelEntities(
         profile: system.profile,
         worldPoints: system.footprint || system.path,
       })
-    } else if (system.kind === 'void')
-      add({ ...base, kind: 'void', worldPoints: system.polygon })
+    } else if (system.kind === 'void') add({ ...base, kind: 'void', worldPoints: system.polygon })
     else if (system.kind === 'massing')
       add({ ...base, kind: 'architectural-boundary', worldPoints: system.polygon })
     else if (system.kind === 'core' || system.kind === 'shaft')
@@ -167,7 +170,6 @@ export function architecturalModelEntities(
       add({ ...base, kind: 'architectural-system', worldPoints: [system.start, system.end] })
   }
   for (const section of building.roofSections || [])
-    if (section.levelId === levelId)
-      add({ id: section.id, kind: 'roof', worldPoints: section.footprint })
+    if (section.levelId === levelId) add({ id: section.id, kind: 'roof', worldPoints: section.footprint })
   return result
 }
