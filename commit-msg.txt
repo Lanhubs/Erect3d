@@ -1,0 +1,17 @@
+feat: Qwen 3.8 Max perfectionist reconstruction - 2-pass pipeline
+
+Merged source-feature-inventory into reconstruct-model (2 Qwen calls instead of 3):
+- Pass 1: reconstruct-model - Qwen does inventory + geometry in one pass from OpenCV measurements + image
+- Pass 2: source-architectural-interpretation - validation and polishing
+
+Perfectionist system prompt for Qwen 3.8 Max:
+- ONE CENTERLINE PER WALL - no parallel duplicate walls
+- WALLS MEET AT CORNERS - no gaps, no floating endpoints
+- FURNITURE IS NOT WALLS - furniture stays as furniture entities
+- DOORS WHERE THEY SHOULD BE - door leaves/swings are openings
+- COMPACT BUILDINGS - actual house envelope only, no page-bound stretching
+- NO REDUNDANCY - each element appears exactly once
+- REALISTIC HEIGHTS - 2.4-2.8m residential
+- Blurry plan handling: upscale images for Qwen visual analysis
+
+Qwen thinking mode enabled via qwen-fetch with enable_thinking=true

@@ -8,7 +8,6 @@ import { log } from '../../logging'
 import { qwenFetch } from './qwen-fetch'
 import { compactReconstructionSchema, expandReconstruction } from './compact-reconstruction'
 import { normalizeArchitecturalWire, architecturalWireInstructions } from './architectural-wire'
-import { normalizeQwenWire } from './qwen-normalize'
 import { directInstructions } from './direct-instructions'
 import { creativeInstructions } from './creative-instructions'
 import { buildingInstructions } from './building-instructions'
@@ -22,7 +21,7 @@ import type { ChatCompletionMessageParam } from 'openai/resources/chat/completio
 
 export const promptVersion = 1
 
-/** System prompt tuned for Qwen 3.8 Max - demands realistic, compact, single-layer architecture */
+/** System prompt for Qwen 3.8 Max - demands realistic, compact, single-layer architecture */
 export const systemPrompt = `${architecturalWireInstructions}
 You interpret architectural floor plans as reviewable evidence. You are reconstructing a REAL BUILDING, not abstract geometry. Take your time and reason carefully through every wall, opening, and room boundary.
 
@@ -78,23 +77,34 @@ Mark exterior/interior wallKind, door style/hinge/swing, windowType and sillMetr
 Detail crops use full-image coordinates. No mesh generation or generic building boxes.
 Output ONLY valid JSON matching the schema.`
 
+export const enhancementPromptEnhanced = `Compare the image and OpenCV evidence with currentModel.
+Return meaningful corrections and genuinely missing geometry. Existing walls/openings/rooms/columns must keep their targetId.
+Never duplicate an existing element. Never change its material or user-confirmed fields casually.
+Use dispositions to reject measured annotation, page borders, roof hatching or duplicate-edge evidence; do not simply retain every OpenCV line.
+When an existing model entity is false geometry, reject its exact currentModel targetId with clear image evidence.
+For wall updates use one straight segment or one semantic arc. Opening wallId can reference the existing canonical wall ID.
+Keep doors/windows supported by visible leaf/swing/frame evidence. Do not invent openings or extra rooms to fill white margins.
+Geometry confidence must follow evidence, and ambiguous corrections must remain reviewable.`
+
 async function toImageDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
   if (mime.startsWith('image/')) {
     try {
       const img = sharp(bytes)
       const meta = await img.metadata()
       const maxDim = Math.max(meta.width || 0, meta.height || 0)
-      if (mime !== 'image/png' || maxDim > 1600) {
-        const pipeline =
-          maxDim > 1600 ? img.resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }) : img
+      // Always upscale blurry images to give Qwen maximum visual detail
+      if (mime !== 'image/png' || maxDim > 2000) {
+        const pipeline = maxDim > 2000
+          ? img.resize(2000, 2000, { fit: 'inside', withoutEnlargement: true })
+          : img.resize(maxDim * 2, maxDim * 2, { fit: 'inside', withoutEnlargement: true })
         const png = await pipeline.png().toBuffer()
-        return `data:image/png;base64,${png.toString('base64')}`
+        return \`data:image/png;base64,\${png.toString('base64')}\`
       }
     } catch {
       // Fall back to original bytes
     }
   }
-  return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
+  return \`data:\${mime};base64,\${Buffer.from(bytes).toString('base64')}\`
 }
 
 export class QwenProvider implements PlanIntelligenceProvider {
@@ -218,7 +228,7 @@ export class QwenProvider implements PlanIntelligenceProvider {
             } catch (error: any) {
               const schemaIssues = error.issues
                 ?.slice(0, 20)
-                .map((issue: any) => `${issue.path.join('.')}: ${issue.code}`) || [
+                .map((issue: any) => \`\${issue.path.join('.')}: \${issue.code}\`) || [
                 String(error.message).slice(0, 200),
               ]
               log('ai.schema_mismatch', { pass, stage: 'expandReconstruction', schemaIssues })
@@ -242,7 +252,7 @@ export class QwenProvider implements PlanIntelligenceProvider {
               (!inventory.length && (!Array.isArray(warnings) || !warnings.length)))
           )
             throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, [
-              `${pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'}: required and empty results require an explicit warning`,
+              \`\${pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'}: required and empty results require an explicit warning\`,
             ])
 
           const proposal = validatedPlanResult(value, input.width, input.height, {
@@ -269,7 +279,7 @@ export class QwenProvider implements PlanIntelligenceProvider {
             !signal.aborted &&
             (classified.code === 'AI_TIMEOUT' ||
               classified.code === 'AI_NETWORK' ||
-              /timed\s*out/i.test(rawMsg)) &&
+              /timed\\s*out/i.test(rawMsg)) &&
             Date.now() - startedAt < 30_000
           ) {
             await delay(500, undefined, { signal })
@@ -293,9 +303,9 @@ export class QwenProvider implements PlanIntelligenceProvider {
           errorCause: (error as any).cause ? String((error as any).cause) : undefined,
           frames: (error.stack || '')
             .split('\n')
-            .filter((line) => /^\s+at\s/.test(line))
+            .filter((line) => /^\\s+at\\s/.test(line))
             .slice(0, 5)
-            .map((line) => line.replace(/https?:\/\/\S+/g, '[remote]')),
+            .map((line) => line.replace(/https?:\\/\\/\\S+/g, '[remote]')),
         })
       throw classifyFailure(error)
     }
@@ -309,12 +319,12 @@ export class QwenProvider implements PlanIntelligenceProvider {
     inventoryInstructions: string,
     pass: string,
   ) {
-    const systemInstruction = `${systemPrompt}\n${input.sourceText ? textInstructions : ''}\n${input.engine === 'backend' ? reconstructionPrompt : enhancementPrompt}\n${input.vectorGeometry ? vectorInstructions : ''}\n${inventoryInstructions}\nPass: ${passInstructions[regional ? 'reconstruct-model' : pass.startsWith('detail-') ? 'detail' : pass] || pass}\n${direct ? directInstructions : ''}\n${input.designMode === 'creative' && ['global-understanding', 'reconstruct-model'].includes(pass) ? creativeInstructions : ''}\n${regional ? 'Read only the indicated region in detail. Classify every supplied regional measurement. Use the supplied global footprint and scale unchanged; output all coordinates in the complete image. Stairs require a footprint polygon of at least three points, not a direction line.' : ''}`
+    const systemInstruction = \`\${systemPrompt}\n\${input.sourceText ? textInstructions : ''}\n\${input.engine === 'backend' ? reconstructionPrompt : enhancementPrompt}\n\${input.vectorGeometry ? vectorInstructions : ''}\n\${inventoryInstructions}\nPass: \${passInstructions[regional ? 'reconstruct-model' : pass.startsWith('detail-') ? 'detail' : pass] || pass}\n\${direct ? directInstructions : ''}\n\${input.designMode === 'creative' && ['global-understanding', 'reconstruct-model'].includes(pass) ? creativeInstructions : ''}\n\${regional ? 'Read only the indicated region in detail. Classify every supplied regional measurement. Use the supplied global footprint and scale unchanged; output all coordinates in the complete image. Stairs require a footprint polygon of at least three points, not a direction line.' : ''}\`
 
     const userParts: any[] = [
       {
         type: 'text',
-        text: `Respond with a valid JSON object matching the schema. Use BOTH the floor plan image (every printed label, solid wall line, dashed porch/ceiling/overhang line, door swing, and window symbol) AND the structured sourceText/sourceMeasurements. In labelReadings, link each space label to its actual geometry candidate ID (e.g. room_*, bdy_*, stair_*), not sf_* inventory IDs. For area features (room, void, deck, patio, balcony, veranda, stair), sourceCoordinates must be a polygon of at least 4 corner points matching sourceBounds, never a single center point.\n${JSON.stringify(planRequestContext(input, direct, audit))}`,
+        text: \`Respond with a valid JSON object matching the schema. Use BOTH the floor plan image (every printed label, solid wall line, dashed porch/ceiling/overhang line, door swing, and window symbol) AND the structured sourceText/sourceMeasurements. In labelReadings, link each space label to its actual geometry candidate ID (e.g. room_*, bdy_*, stair_*), not sf_* inventory IDs. For area features (room, void, deck, patio, balcony, veranda, stair), sourceCoordinates must be a polygon of at least 4 corner points matching sourceBounds, never a single center point.\n\${JSON.stringify(planRequestContext(input, direct, audit))}\`,
       },
     ]
 
@@ -359,12 +369,12 @@ export class QwenProvider implements PlanIntelligenceProvider {
     if (input.document) {
       userParts.push({
         type: 'text',
-        text: `Original PDF document. Reconstruct selected page ${input.document.page} in the upright image coordinates; other pages supply architectural context only.`,
+        text: \`Original PDF document. Reconstruct selected page \${input.document.page} in the upright image coordinates; other pages supply architectural context only.\`,
       })
       userParts.push({
         type: 'image_url',
         image_url: {
-          url: `data:application/pdf;base64,${Buffer.from(input.document.bytes).toString('base64')}`,
+          url: \`data:application/pdf;base64,\${Buffer.from(input.document.bytes).toString('base64')}\`,
         },
       })
     }
@@ -373,7 +383,7 @@ export class QwenProvider implements PlanIntelligenceProvider {
       for (const detail of input.details) {
         userParts.push({
           type: 'text',
-          text: `Native-pixel detail crop region ${JSON.stringify(detail.region)}. Read every room, opening and fixture in this region. Keep full-image normalized coordinates. This crop has not been resized.`,
+          text: \`Native-pixel detail crop region \${JSON.stringify(detail.region)}. Read every room, opening and fixture in this region. Keep full-image normalized coordinates. This crop has not been resized.\`,
         })
         userParts.push({
           type: 'image_url',

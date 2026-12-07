@@ -47,7 +47,6 @@ export function analysisPasses(
 ) {
   if (backend && direct)
     return [
-      'source-feature-inventory',
       'reconstruct-model',
       'source-architectural-interpretation',
       ...(architectureCompletion ? ['architecture-completion'] : []),
@@ -55,7 +54,7 @@ export function analysisPasses(
 
   // For non-backend or simple requests, use minimal passes
   if (!backend) {
-    const passes = ['source-feature-inventory', 'global-understanding', 'structure', 'openings']
+    const passes = ['reconstruct-model']
     if (mode !== 'structure') passes.push('rooms-labels', 'circulation')
     if (['fixtures', 'furniture', 'full'].includes(mode))
       passes.push(mode === 'fixtures' ? 'fixtures' : 'furniture-fixtures')
@@ -65,17 +64,17 @@ export function analysisPasses(
   }
 
   // Backend mode with reduced passes for performance
-  const passes = ['source-feature-inventory', 'global-understanding', 'structure', 'openings']
+  const passes = ['reconstruct-model', 'global-understanding', 'structure', 'openings']
   if (mode !== 'structure') passes.push('rooms-labels', 'circulation')
   if (['fixtures', 'furniture', 'full'].includes(mode))
     passes.push(mode === 'fixtures' ? 'fixtures' : 'furniture-fixtures')
 
-  // Only add detail passes for complex requests (max 2 instead of 4)
+  // Only add detail passes for complex requests
   if (complex) passes.push('detail-1', 'detail-2')
 
   passes.push('model-repair')
 
-  // Only add measurement audit for complex requests (max 2 instead of 4)
+  // Only add measurement audit for complex requests
   if (complex) passes.push('native-measurement-audit-1', 'native-measurement-audit-2')
 
   if (backend || complex || mode !== 'structure') passes.push('consistency')
