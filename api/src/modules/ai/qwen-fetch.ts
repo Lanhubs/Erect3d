@@ -10,6 +10,8 @@ async function resolveIpv4(hostname: string): Promise<string> {
   const cached = dnsCache.get(hostname)
   if (cached && cached.expiresAt > Date.now()) return cached.address
 
+  // Cap DNS resolution at 5 seconds to prevent Windows DNS stalls from blocking the entire request
+  const dnsTimeout = AbortSignal.timeout(5000)
   for (const query of [
     async () => (await dns.promises.lookup(hostname, { family: 4 })).address,
     async () => (await dns.promises.resolve4(hostname))[0],
@@ -20,6 +22,7 @@ async function resolveIpv4(hostname: string): Promise<string> {
       ]),
   ]) {
     try {
+      dnsTimeout.throwIfAborted()
       const address = await query()
       if (address) {
         dnsCache.set(hostname, { address, expiresAt: Date.now() + 60_000 })
@@ -152,7 +155,7 @@ export function createQwenFetch(
           body.model.includes('qwen') &&
           body.enable_thinking === undefined
         ) {
-          body.enable_thinking = false
+          body.enable_thinking = true
           nextInit.body = JSON.stringify(body)
           const headers = new Headers(nextInit.headers)
           headers.delete('content-length')
@@ -165,12 +168,43 @@ export function createQwenFetch(
     const targetUrl =
       typeof input === 'string' ? new URL(input) : input instanceof URL ? input : new URL(input.url)
 
+    if ((nextInit.method || 'GET').toUpperCase() === 'POST') {
+      try {
+        const body = JSON.parse(typeof nextInit.body === 'string' ? nextInit.body : '')
+        console.log(
+          '[qwen-fetch] REQUEST',
+          JSON.stringify({
+            method: nextInit.method,
+            
+            model: body.model,
+            enable_thinking: body.enable_thinking,
+            stream: body.stream,
+            hasTools: !!body.tools,
+            messages: body.messages?.length,
+          }),
+        )
+      } catch {
+        // Ignore non-JSON bodies
+      }
+    }
+
     for (let attempt = 0; ; attempt++) {
       nextInit.signal?.throwIfAborted()
       try {
-        if (baseFetcher === globalThis.fetch && targetUrl.protocol === 'https:')
-          return await nodeHttpsFetch(targetUrl, nextInit)
-        return await baseFetcher(input, nextInit)
+        if (baseFetcher === globalThis.fetch && targetUrl.protocol === 'https:') {
+          try {
+            return await nodeHttpsFetch(targetUrl, nextInit)
+          } catch (httpsError) {
+            // Fall back to global fetch when custom HTTPS/DNS fails (Windows DNS timeouts)
+          }
+        }
+        const response = await baseFetcher(input, nextInit)
+        if (!response.ok) {
+          const cloned = response.clone()
+          const text = await cloned.text().catch(() => 'unable to read response body')
+          console.log('[qwen-fetch] error response', response.status, response.statusText, targetUrl.toString(), text.slice(0, 2000))
+        }
+        return response
       } catch (error) {
         if (attempt < 2 && !nextInit.signal?.aborted && dnsFailure(error)) {
           await delay(250 * 2 ** attempt, undefined, { signal: nextInit.signal || undefined })

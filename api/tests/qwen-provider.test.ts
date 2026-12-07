@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test'
 import { createQwenFetch } from '../src/modules/ai/qwen-fetch'
 import { QwenProvider } from '../src/modules/ai/qwen'
 import { normalizeQwenWire } from '../src/modules/ai/qwen-normalize'
-import { QwenEditingProvider } from '../src/modules/assistant/qwen'
-import { QwenGuideProvider } from '../src/modules/build-guide/qwen'
 
 test('qwenFetch injects enable_thinking=false when unset and recomputes content-length', async () => {
   const seen: Array<{ url: string; body: any; contentLength: string | null }> = []
@@ -120,11 +118,12 @@ test('QwenProvider logs the raw response when schema validation fails', async ()
   expect(logCalls[0][1]).toMatchObject({ model: 'qwen3.8-max', pass: 'structure', response })
 })
 
-test('QwenEditingProvider and QwenGuideProvider honor custom baseURL', () => {
-  const editor = new QwenEditingProvider('k', 'https://custom-qwen.example/v1')
-  const guide = new QwenGuideProvider('k', 'https://custom-qwen.example/v1')
-  expect((editor as any).client.baseURL).toBe('https://custom-qwen.example/v1')
-  expect((guide as any).client.baseURL).toBe('https://custom-qwen.example/v1')
+test('QwenProvider honors custom baseURL and transport', () => {
+  const provider = new QwenProvider('k', 'https://custom-qwen.example/v1')
+  expect((provider as any).client.baseURL).toBe('https://custom-qwen.example/v1')
+  const transport = async () => Response.json({ ok: true })
+  const providerWithTransport = new QwenProvider('k', transport as any)
+  expect((providerWithTransport as any).client.fetch).toBe(transport)
 })
 
 test('normalizeQwenWire expands single-point room sourceCoordinates from sourceBounds', () => {

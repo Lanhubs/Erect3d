@@ -12,8 +12,8 @@ import type { TelemetrySink } from '../middleware/telemetry'
 import { OtlpSink } from '../middleware/otlp'
 import { configureLogging } from '../logging'
 import { RequestedAnalysis } from '../workers/requested-analysis'
-import { QwenEditingProvider, type EditingProvider } from '../modules/assistant/provider'
-import { QwenGuideProvider, type GuideProvider } from '../modules/build-guide/qwen'
+import type { EditingProvider } from '../modules/assistant/provider'
+import type { GuideProvider } from '../modules/build-guide/provider'
 export type Services = ReturnType<typeof createServices>
 export function createServices(
   config: Config,
@@ -38,19 +38,19 @@ export function createServices(
   const provider =
     overrides.provider ||
     (config.DASHSCOPE_API_KEY
-      ? new QwenProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
+      ? new QwenProvider()
       : undefined)
   const editingProvider =
     overrides.editingProvider ||
     (config.DASHSCOPE_API_KEY
-      ? new QwenEditingProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
+      ? (provider as EditingProvider)
       : undefined)
   // The build guide's AI layer is opt-in per deployment (GUIDE_AI_ENABLED) so a
   // borrowed key can never be spent by accident.
   const guideProvider =
     overrides.guideProvider ||
     (config.DASHSCOPE_API_KEY && config.GUIDE_AI_ENABLED === 'true'
-      ? new QwenGuideProvider(config.DASHSCOPE_API_KEY, config.DASHSCOPE_BASE_URL)
+      ? (provider as GuideProvider)
       : undefined)
   const telemetry =
     overrides.telemetry ||

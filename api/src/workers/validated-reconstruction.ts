@@ -91,7 +91,7 @@ export async function validatedReconstruction(
   signal: AbortSignal,
 ) {
   assertBuildingScope(proposal)
-  source = { ...source, model: config.QWEN_MODEL_REPAIR || source.model }
+  source = { ...source, model: config.QWEN_MODEL || source.model }
   const dimensions = { width: source.width, height: source.height }
   let quality = inspectReconstruction(project, input, job.id, proposal, dimensions)
   const direct =

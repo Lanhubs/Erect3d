@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { QwenEditingProvider, assistantModel } from '../src/modules/assistant/provider'
+import { QwenProvider, assistantModel } from '../src/modules/ai/qwen'
 import { editingTools } from '../src/modules/assistant/tools'
 import { assistantFailure } from '../src/modules/assistant/failure'
 import type { Content } from '../src/modules/assistant/provider'
@@ -29,7 +29,7 @@ test('Qwen Max uses supported generation settings and preserves signed function 
       usage: { total_tokens: 12 },
     })
   }) as Transport
-  const provider = new QwenEditingProvider('fake-test-key', transport)
+  const provider = new QwenProvider('fake-test-key', transport)
   const first = await provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000))
   await provider.next(
     'qwen3.8-max',
@@ -52,11 +52,11 @@ test('Qwen Max uses supported generation settings and preserves signed function 
   expect(requests[1].messages[2].tool_call_id).toBe('call-1')
   expect(first.usage?.totalTokens).toBe(12)
   expect(assistantModel({})).toBe('qwen3.8-max')
-  expect(assistantModel({ QWEN_MODEL_AGENT: 'qwen3.8-max' })).toBe('qwen3.8-max')
+  expect(assistantModel({ QWEN_MODEL: 'qwen3.8-max' })).toBe('qwen3.8-max')
 })
 test('explicit older model retains its supported settings', async () => {
   let body: any
-  const provider = new QwenEditingProvider('fake-test-key', (async (_url: unknown, init: RequestInit) => {
+  const provider = new QwenProvider('fake-test-key', (async (_url: unknown, init: RequestInit) => {
     body = JSON.parse(String(init.body))
     return Response.json({ choices: [{ message: { role: 'assistant', content: 'Which room?' } }] })
   }) as Transport)

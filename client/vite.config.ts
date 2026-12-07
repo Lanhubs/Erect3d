@@ -1,3 +1,4 @@
+import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { offlineShell } from './offlineShell.ts'
@@ -10,19 +11,18 @@ const apiProxy = {
   '/private-assets': apiTarget,
 }
 
-// https://vite.dev/config/
 export default defineConfig({
+  root: path.resolve(__dirname),
   plugins: [tailwindcss(), react(), offlineShell()],
   css: { postcss: { plugins: [] } },
   server: {
+    watch: {
+      ignored: ['**/node_modules/**', '**/.git/**'],
+    },
     proxy: {
-      '/motion/erect3d-film': {
-        target: process.env.ERECT_FILM_PROXY || 'http://127.0.0.1:5191',
-        changeOrigin: true,
-      },
+    
       ...apiProxy,
     },
   },
-  // A production preview serves the built film instead of forwarding to its dev server.
   preview: { proxy: apiProxy },
 })

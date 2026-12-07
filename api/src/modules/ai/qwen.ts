@@ -1,116 +1,40 @@
 import { OpenAI } from 'openai'
-import sharp from 'sharp'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { PlanIntelligenceProvider, IntelligenceInput } from './provider'
 import { ProviderFailure, classifyFailure } from './provider'
-import { passInstructions } from './passes'
-import { responseSchema } from './response-schema'
-import { log } from '../../logging'
+import type { EditingProvider, AgentReply, Content } from '../assistant/provider'
+import type { GuideProvider, GuideReply } from '../build-guide/provider'
 import { qwenFetch } from './qwen-fetch'
 import { compactReconstructionSchema, expandReconstruction } from './compact-reconstruction'
-import { normalizeArchitecturalWire, architecturalWireInstructions } from './architectural-wire'
+import { normalizeArchitecturalWire } from './architectural-wire'
 import { normalizeQwenWire } from './qwen-normalize'
-import { directInstructions } from './direct-instructions'
-import { creativeInstructions } from './creative-instructions'
-import { buildingInstructions } from './building-instructions'
-import { planGeneration } from './generation'
+import { responseSchema } from './response-schema'
 import { validatedPlanResult } from './plan-result'
-import { textInstructions } from './text-instructions'
-import { planRequestContext } from './plan-input'
 import { isMeasuredWall } from './measurement-reference'
-import { vectorInstructions } from './vector-instructions'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import { readConfig } from '../../config/env'
+import { buildMessages } from './qwen-messages'
+import { handleNext } from './qwen-edit'
+import { handleNarrate } from './qwen-guide'
+export { promptVersion } from './qwen-prompts'
+export const assistantModel = (config: { QWEN_MODEL?: string }) =>
+  config.QWEN_MODEL || 'qwen3.8-max'
 
-export const promptVersion = 1
+const config = readConfig()
 
-/** System prompt for Qwen 3.8 Max - demands realistic, compact, single-layer architecture */
-export const systemPrompt = `${architecturalWireInstructions}
-You interpret architectural floor plans as reviewable evidence. Reconstruct a REAL BUILDING.
-
-RULES:
-• ONE CENTERLINE PER WALL - never duplicate walls
-• WALLS MEET AT CORNERS - no gaps, no floating endpoints
-• FURNITURE IS NOT WALLS - furniture stays as furniture entities
-• DOORS WHERE THEY APPEAR - door leaves/swing arcs are OPENINGS
-• COMPACT FOOTPRINT - actual house envelope including concave setbacks
-• NO REDUNDANCY - each element appears exactly once
-- REALISTIC HEIGHTS - 2.4-2.8m residential unless dimensioned otherwise
-- THICKNESS is fraction of image width (0.01-0.15), never absolute pixels
-- normalized x/y coordinates, origin top-left
-- Output coordinatesVersion=1, coordinateSystem="normalized-image-top-left" and needsReview=true on every proposal
-
-- Margin, title blocks, dimensions, parking and courtyards are NOT building walls
-- Thin door leaves and swing arcs are OPENINGS - keep wallId reference
-- Preserve angled walls, arcs, irregular rooms, courtyards
-- Many adjacent small rooms must retain separate thin partitions
-- Use connected wall centrelines through opening gaps
-- Include all visible perimeter and interior walls
-- White margins, room labels and dimension chains create NO structure
-
-- Mark exterior/interior wallKind, door style/hinge/swing, windowType and sillMetres only when evidenced
-- State inferred heights explicitly (typical residential: 2.4-2.8m)
-- Do not propose furniture unless the requested pass includes it
-
-${buildingInstructions}`
-
-export const enhancementPrompt = `Compare the image and OpenCV evidence with currentModel.
-Return meaningful corrections and genuinely missing geometry. Existing walls/openings/rooms/columns must keep their targetId.
-Never duplicate an existing element. Never change its material or user-confirmed fields casually.
-Use dispositions to reject measured annotation, page borders, roof hatching or duplicate-edge evidence; do not simply retain every OpenCV line.
-When an existing model entity is false geometry, reject its exact currentModel targetId with clear image evidence.
-For wall updates use one straight segment or one semantic arc. Opening wallId can reference the existing canonical wall ID.
-Keep doors/windows supported by visible leaf/swing/frame evidence. Do not invent openings or extra rooms to fill white margins.
-Geometry confidence must follow evidence, and ambiguous corrections must remain reviewable.`
-
-export const reconstructionPrompt = `Interpret the source directly. Server OpenCV measurements are precise geometric evidence, not semantic truth. Use them as the starting geometry instead of redrawing coarse boxes. Keep supported measured wall IDs and coordinates, classify cv_wall and cv_edge candidates with confirm/reject dispositions, and correct only demonstrable errors.
-A basketball court outline, centreline and painted arcs are NOT walls. Repeated stair treads, seating and dimension grids are NOT wall bands. Reject those measurements with source evidence.
-Many adjacent small rooms must retain separate thin partitions, never merge into one very thick stripe. Resolve thickness from an actual wall band, not the width of an entire room block.
-For purpose=rebuild, construct a fresh coherent floor from the drawing, ignoring existing model geometry. Never output targetId or removal actions.
-Read room labels, dimensions, wall bands, entrances, window frames, stairs and fixed fixtures. Do not turn furniture outlines into walls.
-The building footprint follows the actual house envelope, including concave setbacks, not the page bounds or rectangular plot. Open parking and planted strips stay outdoors; do not generate enclosed rooms, floor slabs or roofs over them.
-Use connected wall centrelines through opening gaps; door/window points run along that host wall. Include all visible perimeter and interior walls.
-Mark exterior/interior wallKind, door style/hinge/swing, windowType and sillMetres only when evidenced; state inferred heights explicitly.
-Detail crops use full-image coordinates. No mesh generation or generic building boxes.
-Output ONLY valid JSON matching the schema.`
-
-export const enhancementPromptEnhanced = `Compare the image and OpenCV evidence with currentModel.
-Return meaningful corrections and genuinely missing geometry. Existing walls/openings/rooms/columns must keep their targetId.
-Never duplicate an existing element. Never change its material or user-confirmed fields casually.
-Use dispositions to reject measured annotation, page borders, roof hatching or duplicate-edge evidence; do not simply retain every OpenCV line.
-When an existing model entity is false geometry, reject its exact currentModel targetId with clear image evidence.
-For wall updates use one straight segment or one semantic arc. Opening wallId can reference the existing canonical wall ID.
-Keep doors/windows supported by visible leaf/swing/frame evidence. Do not invent openings or extra rooms to fill white margins.
-Geometry confidence must follow evidence, and ambiguous corrections must remain reviewable.`
-
-async function toImageDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
-  if (mime.startsWith('image/')) {
-    try {
-      const img = sharp(bytes)
-      const meta = await img.metadata()
-      const maxDim = Math.max(meta.width || 0, meta.height || 0)
-      // Always upscale blurry images to give Qwen maximum visual detail
-      if (mime !== 'image/png' || maxDim > 1000) {
-        const pipeline = maxDim > 1000
-          ? img.resize(1000, 1000, { fit: 'inside', withoutEnlargement: true })
-            : img.resize(maxDim * 2, maxDim * 2, { fit: 'inside', withoutEnlargement: true })
-        const png = await pipeline.png().toBuffer()
-        return `data:image/png;base64,${png.toString('base64')}`
-      }
-    } catch {
-      // Fall back to original bytes
-    }
-  }
-  return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
-}
-
-export class QwenProvider implements PlanIntelligenceProvider {
+export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, GuideProvider {
   private client: OpenAI
-
-  constructor(key: string, baseURL?: string) {
+  constructor(key?: string, baseURLOrTransport?: string | ((...args: any[]) => Promise<Response>)) {
+    const customFetch =
+      typeof baseURLOrTransport === 'function' ? baseURLOrTransport : qwenFetch
+    const baseURL =
+      typeof baseURLOrTransport === 'string' && baseURLOrTransport
+        ? baseURLOrTransport
+        : config.DASHSCOPE_BASE_URL
     this.client = new OpenAI({
-      apiKey: key,
-      baseURL: baseURL || 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
-      fetch: qwenFetch as any,
+      apiKey: key || config.DASHSCOPE_API_KEY,
+      baseURL,
+      fetch: customFetch as any,
       timeout: 1800000, // 30 minutes for Qwen thinking mode on complex plans
     })
   }
@@ -126,7 +50,7 @@ export class QwenProvider implements PlanIntelligenceProvider {
     let rawResponse: string | undefined
 
     try {
-      const messages: ChatCompletionMessageParam[] = await this.buildMessages(
+      const messages: ChatCompletionMessageParam[] = await buildMessages(
         input,
         direct,
         audit,
@@ -164,7 +88,6 @@ export class QwenProvider implements PlanIntelligenceProvider {
               temperature: 0,
               max_tokens: 32768,
               stream: true,
-              stream_options: { include_usage: true },
             },
             { signal },
           )
@@ -177,6 +100,7 @@ export class QwenProvider implements PlanIntelligenceProvider {
             if (chunk.usage) usage = chunk.usage
           }
           rawResponse = text
+          console.log('[qwen] RAW RESPONSE', pass, text)
           if (!text) throw new ProviderFailure('AI_REFUSED', false)
 
           let value: unknown
@@ -227,7 +151,6 @@ export class QwenProvider implements PlanIntelligenceProvider {
                 .map((issue: any) => `${issue.path.join('.')}: ${issue.code}`) || [
                 String(error.message).slice(0, 200),
               ]
-              log('ai.schema_mismatch', { pass, stage: 'expandReconstruction', schemaIssues })
               throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, schemaIssues)
             }
           }
@@ -270,6 +193,10 @@ export class QwenProvider implements PlanIntelligenceProvider {
         } catch (error) {
           const classified = classifyFailure(error)
           const rawMsg = error instanceof Error ? error.message : String(error)
+          console.log('[qwen] ERROR', classified.code, rawMsg, 'rawResponse:', rawResponse)
+          if (classified.code === 'AI_REQUEST_REJECTED' || classified.code === 'AI_SCHEMA_REJECTED') {
+            console.log('[qwen.provider] request rejected', classified.code, rawMsg)
+          }
           if (
             attempt === 0 &&
             !signal.aborted &&
@@ -285,125 +212,16 @@ export class QwenProvider implements PlanIntelligenceProvider {
         }
       }
     } catch (error) {
-      if (error instanceof ProviderFailure && error.code === 'AI_SCHEMA_MISMATCH')
-        console.log('[AI_SCHEMA_MISMATCH] raw Qwen response', {
-          model: input.model,
-          pass,
-          issues: error.schemaIssues,
-          response: rawResponse,
-        })
-      if (error instanceof TypeError)
-        log('ai.client_failed', {
-          errorName: error.name,
-          errorMessage: error.message,
-          errorCause: (error as any).cause ? String((error as any).cause) : undefined,
-          frames: (error.stack || '')
-            .split('\n')
-            .filter((line) => /^\s+at\s/.test(line))
-            .slice(0, 5)
-            .map((line) => line.replace(/https?:\/\/\S+/g, '[remote]')),
-        })
+      console.log('[qwen] OUTER ERROR', error instanceof Error ? error.message : String(error), 'rawResponse:', rawResponse)
       throw classifyFailure(error)
     }
   }
 
-  private async buildMessages(
-    input: IntelligenceInput,
-    direct: boolean,
-    audit: boolean,
-    regional: boolean,
-    inventoryInstructions: string,
-    pass: string,
-  ) {
-    const systemInstruction = `${systemPrompt}\n${input.sourceText ? textInstructions : ''}\n${input.engine === 'backend' ? reconstructionPrompt : enhancementPrompt}\n${input.vectorGeometry ? vectorInstructions : ''}\n${inventoryInstructions}\nPass: ${passInstructions[regional ? 'reconstruct-model' : pass.startsWith('detail-') ? 'detail' : pass] || pass}\n${direct ? directInstructions : ''}\n${input.designMode === 'creative' && ['global-understanding', 'reconstruct-model'].includes(pass) ? creativeInstructions : ''}\n${regional ? 'Read only the indicated region in detail. Classify every supplied regional measurement. Use the supplied global footprint and scale unchanged; output all coordinates in the complete image. Stairs require a footprint polygon of at least three points, not a direction line.' : ''}`
+  async next(model: string, history: Content[], tools: any[], signal: AbortSignal): Promise<AgentReply> {
+    return handleNext(this.client, model, history, tools, signal)
+  }
 
-    const userParts: any[] = [
-      {
-        type: 'text',
-        text: `Respond with a valid JSON object matching the schema. Use BOTH the floor plan image (every printed label, solid wall line, dashed porch/ceiling/overhang line, door swing, and window symbol) AND the structured sourceText/sourceMeasurements. In labelReadings, link each space label to its actual geometry candidate ID (e.g. room_*, bdy_*, stair_*), not sf_* inventory IDs. For area features (room, void, deck, patio, balcony, veranda, stair), sourceCoordinates must be a polygon of at least 4 corner points matching sourceBounds, never a single center point.\n${JSON.stringify(planRequestContext(input, direct, audit))}`,
-      },
-    ]
-
-    // Always include the full-plan image so every label and line across the entire drawing is interpreted in context
-    if (!input.crop) {
-      userParts.push({
-        type: 'image_url',
-        image_url: { url: await toImageDataUrl(input.bytes, input.mime) },
-      })
-      if (
-        !direct &&
-        input.preprocessedImage &&
-        pass !== 'source-architectural-interpretation' &&
-        pass !== 'source-feature-inventory'
-      ) {
-        userParts.push({
-          type: 'text',
-          text: 'Detection-only preprocessed view of the same complete source image. Broad colored fills were removed; coordinates and dimensions are unchanged. Use this only to inspect linework and always verify interpretation against the original image.',
-        })
-        userParts.push({
-          type: 'image_url',
-          image_url: {
-            url: await toImageDataUrl(input.preprocessedImage.bytes, input.preprocessedImage.mime),
-          },
-        })
-      }
-    }
-
-    if (input.designReference) {
-      userParts.push({
-        type: 'text',
-        text: 'Architectural design reference ONLY. Use its material palette, roof composition, massing and detailing for creative vision. This is not the floor plan: never measure source coordinates, rooms, walls or dimensions from this perspective image.',
-      })
-      userParts.push({
-        type: 'image_url',
-        image_url: {
-          url: await toImageDataUrl(input.designReference.bytes, input.designReference.mime),
-        },
-      })
-    }
-
-    if (input.document) {
-      userParts.push({
-        type: 'text',
-        text: `Original PDF document. Reconstruct selected page ${input.document.page} in the upright image coordinates; other pages supply architectural context only.`,
-      })
-      userParts.push({
-        type: 'image_url',
-        image_url: {
-          url: `data:application/pdf;base64,${Buffer.from(input.document.bytes).toString('base64')}`,
-        },
-      })
-    }
-
-    if (!regional && input.details) {
-      for (const detail of input.details) {
-        userParts.push({
-          type: 'text',
-          text: `Native-pixel detail crop region ${JSON.stringify(detail.region)}. Read every room, opening and fixture in this region. Keep full-image normalized coordinates. This crop has not been resized.`,
-        })
-        userParts.push({
-          type: 'image_url',
-          image_url: { url: await toImageDataUrl(detail.bytes, detail.mime) },
-        })
-      }
-    }
-
-    if (input.crop) {
-      userParts.push({
-        type: 'text',
-        text: 'Detail crop of the indicated region. Coordinates must still refer to the complete image, not this crop.',
-      })
-      userParts.push({
-        type: 'image_url',
-        image_url: {
-          url: await toImageDataUrl(input.crop.bytes, input.crop.mime),
-        },
-      })
-    }
-
-    return [
-      { role: 'system', content: systemInstruction },
-      { role: 'user', content: userParts },
-    ] as ChatCompletionMessageParam[]
+  async narrate(model: string, payload: any, signal: AbortSignal): Promise<GuideReply> {
+    return handleNarrate(this.client, model, payload, signal)
   }
 }

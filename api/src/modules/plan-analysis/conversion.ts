@@ -13,7 +13,7 @@ export function convertCandidates(
   dimensions: { width: number; height: number },
 ) {
   try {
-    return convertProposal(
+    const { document } = convertProposal(
       project,
       input,
       analysisId,
@@ -21,6 +21,7 @@ export function convertCandidates(
       dimensions,
       (id, suffix) => `ai_${digest(`${analysisId}:${id}:${suffix}`).slice(0, 32)}`,
     )
+    return document
   } catch (error) {
     if (error instanceof ProposalError) throw new ApiError(error.status, error.code, error.message)
     throw error

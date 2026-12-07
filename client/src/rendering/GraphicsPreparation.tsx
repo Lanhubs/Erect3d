@@ -60,7 +60,6 @@ export function GraphicsPreparation({
         if (!cancelled) {
           gl.domElement.dataset.preparation = 'failed'
           onFailure?.()
-          if (import.meta.env.DEV) console.warn('Graphics preparation failed.', error)
         }
       } finally {
         if (!cancelled && succeeded) {

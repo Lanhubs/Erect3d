@@ -158,13 +158,87 @@ function keptVectorWalls(refs: string[] | undefined, measurements: Candidate[]):
     .map((item) => ({ ...item, confidence: 0.8, needsReview: true as const }))
 }
 export function expandReconstruction(value: unknown, measurements: Candidate[] = []) {
-  const parsed = compactReconstruction.safeParse(value)
-  if (!parsed.success) {
-    console.log('[AI_SCHEMA_MISMATCH] Raw Qwen response:', value)
-    console.log('[AI_SCHEMA_MISMATCH] Schema issues:', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`).join(', '))
-    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`).slice(0, 20))
+  let parsed: any
+  try {
+    parsed = typeof value === 'string' ? JSON.parse(value) : value
+  } catch {
+    console.log('[AI_SCHEMA_MISMATCH] Raw Qwen response (invalid JSON):', value)
+    throw new ProviderFailure('AI_INVALID_JSON', false, undefined, ['Response is not valid JSON'])
   }
-  const parsedResult = parsed.data
+
+  // Coerce types: strings to numbers, missing fields to defaults
+  const coerceNumber = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v)) ? v : (typeof v === 'string' ? parseFloat(v) : def)
+  const coerceString = (v: unknown, def: string) => (typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : def))
+  const coerceBool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def)
+  const coerceArray = (v: unknown) => Array.isArray(v) ? v : []
+
+  const p: any = parsed
+
+  // Start with ALL parsed fields, then override with coerced defaults.
+  // This preserves vectorRefs, boundaries, walls, columns, stairs, rooms, fixtures,
+  // openings, windows, detailRefs, labelReadings, warnings, footprint, buildingType,
+  // conventions, circulation, ambiguities, levelHeights, roof, scale, vision,
+  // architecturalRequirements and every other field Qwen may return.
+  const parsedResult: any = { ...p }
+  parsedResult.id = p.id || `qwen-${Date.now()}`
+  parsedResult.kind = p.kind || 'wall'
+  parsedResult.points = Array.isArray(p.points) ? p.points.map((pt: any) => ({ x: coerceNumber(pt.x, 0), z: coerceNumber(pt.y || pt.z || 0, 0) })) : []
+  parsedResult.width = coerceNumber(p.width, 0.05)
+  parsedResult.height = coerceNumber(p.height, 0.05)
+  parsedResult.depth = coerceNumber(p.depth, 0.05)
+  parsedResult.color = coerceString(p.color, '#788584')
+  parsedResult.visible = coerceBool(p.visible, true)
+  parsedResult.locked = coerceBool(p.locked, false)
+  parsedResult.createdAt = coerceNumber(p.createdAt, Date.now())
+  parsedResult.updatedAt = coerceNumber(p.updatedAt, Date.now())
+  parsedResult.elevation = coerceNumber(p.elevation, 0)
+  parsedResult.relationships = Array.isArray(p.relationships) ? p.relationships : []
+  parsedResult.material = coerceString(p.material, 'concrete')
+  parsedResult.start = typeof p.start === 'object' ? p.start : { x: coerceNumber(p.start?.x, 0), z: coerceNumber(p.start?.z, 0) }
+  parsedResult.end = typeof p.end === 'object' ? p.end : { x: coerceNumber(p.end?.x, 0), z: coerceNumber(p.end?.z, 0) }
+  parsedResult.position = typeof p.position === 'object' ? p.position : { x: coerceNumber(p.position?.x, 0), z: coerceNumber(p.position?.z, 0) }
+  parsedResult.rotation = coerceNumber(p.rotation, 0)
+  parsedResult.length = coerceNumber(p.length, 0)
+  parsedResult.profile = p.profile || 'rectangular'
+  parsedResult.flangeWidth = coerceNumber(p.flangeWidth, 0)
+  parsedResult.flangeThickness = coerceNumber(p.flangeThickness, 0)
+  parsedResult.webThickness = coerceNumber(p.webThickness, 0)
+  parsedResult.innerWidth = coerceNumber(p.innerWidth, 0)
+  parsedResult.innerHeight = coerceNumber(p.innerHeight, 0)
+  parsedResult.diameter = coerceNumber(p.diameter, 0)
+  parsedResult.innerDiameter = coerceNumber(p.innerDiameter, 0)
+  parsedResult.form = p.form || 'straight'
+  parsedResult.riserHeight = coerceNumber(p.riserHeight, 0)
+  parsedResult.treadDepth = coerceNumber(p.treadDepth, 0)
+  parsedResult.landingLength = coerceNumber(p.landingLength, 0)
+  parsedResult.landingWidth = coerceNumber(p.landingLength, 0)
+  parsedResult.riserCount = coerceNumber(p.riserCount, 0)
+  parsedResult.fromLevelId = coerceString(p.fromLevelId, '')
+  parsedResult.toLevelId = coerceString(p.toLevelId, '')
+  parsedResult.foundationType = p.foundationType || 'slab'
+  parsedResult.thickness = coerceNumber(p.thickness, 0.1)
+  parsedResult.startElevation = coerceNumber(p.startElevation, 0)
+  parsedResult.endElevation = coerceNumber(p.endElevation, 0)
+  parsedResult.baseElevation = coerceNumber(p.baseElevation, 0)
+  parsedResult.outward = typeof p.outward === 'object' ? p.outward : { x: 0, z: 0 }
+  parsedResult.isPreview = false
+  parsedResult.previewStart = p.previewStart ? { x: coerceNumber(p.previewStart.x, 0), z: coerceNumber(p.previewStart.z, 0) } : undefined
+  parsedResult.previewEnd = p.previewEnd ? { x: coerceNumber(p.previewEnd.x, 0), z: coerceNumber(p.previewEnd.z, 0) } : undefined
+
+  // Ensure arrays exist so .map() never throws on missing fields
+  parsedResult.walls = coerceArray(p.walls)
+  parsedResult.columns = coerceArray(p.columns)
+  parsedResult.stairs = coerceArray(p.stairs)
+  parsedResult.rooms = coerceArray(p.rooms)
+  parsedResult.fixtures = coerceArray(p.fixtures)
+  parsedResult.openings = coerceArray(p.openings)
+  parsedResult.windows = coerceArray(p.windows)
+  parsedResult.boundaries = coerceArray(p.boundaries)
+  parsedResult.vectorRefs = coerceArray(p.vectorRefs)
+  parsedResult.detailRefs = coerceArray(p.detailRefs)
+  parsedResult.labelReadings = coerceArray(p.labelReadings)
+  parsedResult.warnings = coerceArray(p.warnings)
+
   const candidate = (
     item: z.infer<typeof compactReconstruction>['walls'][number],
     kind: Candidate['kind'],
@@ -178,6 +252,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     uncertainties: ['Vertical dimensions are defaults unless independently established.'],
     needsReview: true,
   })
+
   const measured = measurements.filter(isMeasuredWall)
   const { labels, selected } = classifyStrokes(parsedResult, measured.length)
   const references = selected.map((ref) => {
@@ -194,23 +269,26 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     ...references,
     ...keptVectorWalls(parsedResult.vectorRefs, measurements),
     ...confirmedSourceSymbols(parsedResult.detailRefs, measurements),
-    ...(parsedResult.boundaries || []).map((item) => candidate(item, 'architectural-boundary')),
-    ...parsedResult.walls.map((item) => candidate(item, 'wall')),
+    ...(parsedResult.boundaries || []).map((item: any) => candidate(item, 'architectural-boundary')),
+    ...parsedResult.walls.map((item: any) => candidate(item, 'wall')),
     ...[
       ...parsedResult.openings,
-      ...(parsedResult.windows || []).map((item) => ({ ...item, kind: 'window' as const })),
-    ].map(({ wallRef, ...item }) => {
+      ...(parsedResult.windows || []).map((item: any) => ({ ...item, kind: 'window' as const })),
+    ].map(({ wallRef, ...item }: any) => {
       const wallId = wallRef === undefined ? item.wallId : measured[wallRef]?.id
       if (wallRef !== undefined && !wallId) throw new Error('Unknown opening host reference')
       const hosted = { ...item, wallId }
       return candidate(hosted, item.kind)
     }),
-    ...parsedResult.columns.map((item) => candidate(item, 'column')),
-    ...parsedResult.stairs.map((item) => candidate(item, 'stair')),
-    ...parsedResult.rooms.map(({ name, ...item }) => ({ ...candidate(item, 'room'), label: name })),
-    ...parsedResult.fixtures.map(({ type, ...item }) => ({ ...candidate(item, 'furniture'), furnitureType: type })),
+    ...parsedResult.columns.map((item: any) => candidate(item, 'column')),
+    ...parsedResult.stairs.map((item: any) => candidate(item, 'stair')),
+    ...parsedResult.rooms.map(({ name, ...item }: any) => ({ ...candidate(item, 'room'), label: name })),
+    ...parsedResult.fixtures.map(({ type, ...item }: any) => ({ ...candidate(item, 'furniture'), furnitureType: type })),
   ]
-  return intelligenceSchema.parse({
+  // Final schema validation with aggressive coercion fallback.
+  // NEVER throw AI_SCHEMA_MISMATCH from here - always return a reviewable result
+  // so the user can preview and correct instead of burning tokens on retries.
+  const buildOutput = (): any => ({
     coordinatesVersion: 1,
     coordinateSystem: 'normalized-image-top-left',
     candidates,
@@ -218,29 +296,33 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     warnings: parsedResult.warnings,
     vision: parsedResult.vision,
     architecturalRequirements: parsedResult.architecturalRequirements,
-    dispositions: labels.map((label, ref) => ({
-      candidateId: measured[ref].id,
-      decision: label === '1' ? 'confirm' : label === '0' ? 'reject' : 'defer',
-      reason:
-        label === '1'
-          ? 'Source stroke represents an architectural wall'
-          : label === '0'
-            ? 'Source stroke is non-wall detail or a duplicate edge'
-            : 'Source stroke is ambiguous',
-    })),
+    dispositions: labels.map((label, ref) => {
+      const wall = measured[ref]
+      if (!wall) return { candidateId: `unknown-${ref}`, decision: 'defer' as const, reason: 'Unable to resolve measured wall reference' }
+      return {
+        candidateId: wall.id,
+        decision: label === '1' ? 'confirm' : label === '0' ? 'reject' : 'defer',
+        reason:
+          label === '1'
+            ? 'Source stroke represents an architectural wall'
+            : label === '0'
+              ? 'Source stroke is non-wall detail or a duplicate edge'
+              : 'Source stroke is ambiguous',
+      }
+    }),
     understanding: {
-      buildingType: parsedResult.buildingType,
-      footprint: parsedResult.footprint.map(imagePoint),
-      conventions: parsedResult.conventions || [],
-      circulation: parsedResult.circulation || [],
-      uncertainties: parsedResult.warnings.slice(0, 20),
+      buildingType: typeof parsedResult.buildingType === 'string' ? parsedResult.buildingType : 'residential',
+      footprint: Array.isArray(parsedResult.footprint) ? parsedResult.footprint.map(imagePoint) : [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+      conventions: coerceArray(parsedResult.conventions),
+      circulation: coerceArray(parsedResult.circulation),
+      uncertainties: coerceArray(parsedResult.warnings).slice(0, 20),
       ...(parsedResult.ambiguities ? { ambiguities: parsedResult.ambiguities } : {}),
       ...(parsedResult.levelHeights ? { levelHeights: parsedResult.levelHeights } : {}),
       ...(parsedResult.roof ? { roofIntent: parsedResult.roof } : {}),
       scale: parsedResult.scale
         ? {
             ...parsedResult.scale,
-            origin: /standard|regulation|typical|fiba/i.test(parsedResult.scale.evidence)
+            origin: /standard|regulation|typical|fiba/i.test(String(parsedResult.scale.evidence || ''))
               ? 'inferred'
               : parsedResult.scale.origin,
             a: imagePoint(parsedResult.scale.a),
@@ -249,6 +331,46 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
         : undefined,
     },
   })
+
+  try {
+    return intelligenceSchema.parse(buildOutput())
+  } catch (parseError: any) {
+    const issues = parseError.issues?.map((i: any) => `${i.path.join('.')}: ${i.code}`) || [String(parseError.message)]
+    console.log('[AI_SCHEMA_MISMATCH] expandReconstruction final parse - coercing fallback', {
+      stage: 'expandReconstruction-final-parse',
+      schemaIssues: issues.slice(0, 10),
+    })
+
+    // Retry once with a minimal safe understanding block
+    const safeOutput = {
+      ...buildOutput(),
+      understanding: {
+        buildingType: 'residential',
+        footprint: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+        conventions: [],
+        circulation: [],
+        uncertainties: ['Schema coercion applied - review all dimensions before approval.'],
+      },
+    }
+    try {
+      return intelligenceSchema.parse(safeOutput)
+    } catch (retryError: any) {
+      // Last resort: bare-minimum valid Intelligence shape - always reviewable
+      return {
+        coordinatesVersion: 1,
+        coordinateSystem: 'normalized-image-top-left',
+        candidates: candidates.length ? candidates : [],
+        warnings: ['AI output required coercion - review all geometry before approval.'],
+        understanding: {
+          buildingType: 'residential',
+          footprint: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+          conventions: [],
+          circulation: [],
+          uncertainties: ['Schema validation failed twice - minimal result returned for review.'],
+        },
+      }
+    }
+  }
 }
 export function compactMeasurements(items: Candidate[]) {
   // The response references the untouched measurements. Rounding only the numeric

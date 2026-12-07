@@ -84,7 +84,7 @@ const output: Record<string, unknown> = {
   },
   'generated-model.json': generatedModel,
   'final-corrected-model.json': correctedModel,
-  'live-analysis.json': { model: config.QWEN_MODEL_PLAN, passes: analysis.proposals },
+  'live-analysis.json': { model: config.QWEN_MODEL, passes: analysis.proposals },
 }
 await mkdir(outputPath, { recursive: true })
 const artifacts: Record<string, string> = {}
@@ -99,7 +99,7 @@ await writeFile(
     {
       source: { path: reports.inventory.source.path, sha256: sourceSha256 },
       originalPlanPath: reports.inventory.source.path,
-      externalProcessing: { provider: 'configured Qwen', model: config.QWEN_MODEL_PLAN },
+      externalProcessing: { provider: 'configured Qwen', model: config.QWEN_MODEL },
       artifacts,
     },
     null,

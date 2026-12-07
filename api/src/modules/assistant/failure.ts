@@ -7,7 +7,7 @@ const messages: Record<string, string> = {
   AI_QUOTA: "Qwen's rate or billing limit was reached. Check the API quota before retrying.",
   AI_AUTH_FAILED: "Qwen rejected the server's API credentials. Check the configured API key.",
   AI_MODEL_UNAVAILABLE:
-    'The configured Assistant model is unavailable to this API key. Check QWEN_MODEL_AGENT and model access.',
+    'The configured Assistant model is unavailable to this API key. Check QWEN_MODEL and model access.',
   AI_SCHEMA_REJECTED: 'Qwen rejected the editing tool definitions. The server integration needs attention.',
   AI_REQUEST_REJECTED: "Qwen rejected the editing request. Check the server's Assistant model configuration.",
   AI_UPSTREAM: 'Qwen is temporarily unavailable. Retry your request; no changes were applied.',

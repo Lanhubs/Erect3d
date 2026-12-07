@@ -4,6 +4,7 @@ import type { Wall } from '../domain/types'
 import { furnitureTypes } from '../furniture/types'
 import { ProposalError as ApiError } from './errors'
 import { projectOpening } from '../geometry/openingProjection'
+import { nearestWallOffset, wallLength } from '../geometry/math'
 import { constructionAssumptions } from './constructionAssumptions'
 import { candidateFurniture } from './candidateFurniture'
 import { roomFinish } from './roomFinish'
@@ -53,6 +54,7 @@ export function convertProposal(
     return previewIds.get(key)!
   }
   const hostMap = new Map<string, Wall[]>()
+  const warnings: string[] = []
   const record = (id: string, candidate: Candidate) => {
     document.interpretation ||= {}
     const previous = document.interpretation[id]
@@ -149,7 +151,7 @@ export function convertProposal(
       )
     }
     if (candidate.kind === 'door' || candidate.kind === 'window' || candidate.kind === 'passage') {
-      appendOpening(level, candidate, points, hostMap, id)
+      appendOpening(level, candidate, points, hostMap, id, warnings)
     } else if (candidate.kind === 'room') {
       const existing = level.rooms.find((room) => room.id === id)
       const room = {
@@ -218,7 +220,7 @@ export function convertProposal(
     }))
   acceptCirculation(document, level, chosen, world, entityId)
   // Interpretation accepts measured geometry. Roof design remains a separate user choice.
-  return document
+  return { document, warnings }
 }
 function appendOpening(
   level: Level,
@@ -226,6 +228,7 @@ function appendOpening(
   points: Point[],
   hosts: Map<string, Wall[]>,
   id: string,
+  warnings: string[],
 ) {
   if (points.length !== 2 || !candidate.wallId)
     throw new ApiError(
@@ -235,12 +238,70 @@ function appendOpening(
     )
   const walls = hosts.get(candidate.wallId) || level.walls.filter((wall) => wall.id === candidate.wallId)
   const wall = walls.find((wall) => projectOpening(wall, points))
-  if (!wall)
-    throw new ApiError(
-      422,
-      'INVALID_HOST',
-      `Review ${candidate.id}: opening endpoints must follow the reviewed host wall gap, not the door leaf or swing`,
+  if (!wall) {
+    // Auto-correct: Qwen may return door leaf/swing points instead of host-wall gap points.
+    // Project each point onto the nearest point on the host wall line so the opening is always valid.
+    const hostWall = walls[0]
+    if (!hostWall)
+      throw new ApiError(
+        422,
+        'INVALID_HOST',
+        `Review ${candidate.id}: host wall ${candidate.wallId} not found`,
+      )
+    const projected = points.map((point) => nearestWallOffset(hostWall, point))
+    const offsets = projected.map((p) => p.offset)
+    const wallLen = wallLength(hostWall)
+    const minOffset = Math.max(0, Math.min(...offsets))
+    const maxOffset = Math.min(wallLen, Math.max(...offsets))
+    const width = Math.max(0.05, maxOffset - minOffset)
+    console.warn(
+      `[convertProposal] INVALID_HOST auto-correct: opening ${candidate.id} (${candidate.kind}) points corrected to host wall ${hostWall.id} gap (offset ${minOffset.toFixed(2)}m, width ${width.toFixed(2)}m). Review before applying.`,
     )
+    warnings.push(
+      `Opening ${candidate.id}: points corrected to host wall ${hostWall.id} gap (offset ${minOffset.toFixed(2)}m, width ${width.toFixed(2)}m). Review before applying.`,
+    )
+    if (candidate.kind === 'passage') {
+      level.passages ||= []
+      const existing = level.passages.find((item) => item.id === id)
+      upsert(level.passages, {
+        ...existing,
+        id,
+        wallId: hostWall.id,
+        offset: minOffset,
+        width,
+        height: candidate.heightMetres || existing?.height || 2.2,
+      })
+    } else if (candidate.kind === 'door') {
+      const existing = level.doors.find((item) => item.id === id)
+      upsert(level.doors, {
+        ...existing,
+        id,
+        wallId: hostWall.id,
+        offset: minOffset,
+        width,
+        height: candidate.heightMetres || existing?.height || 2.1,
+        hinge: candidate.hinge || existing?.hinge || 'left',
+        style: candidate.doorStyle || existing?.style || 'panel',
+        ...(candidate.doorStyle === 'sectional' ? { material: 'metal' as const } : {}),
+        leafStyle: candidate.doorLeafStyle || existing?.leafStyle,
+        swing: candidate.swing || existing?.swing,
+      })
+    } else {
+      const existing = level.windows.find((item) => item.id === id)
+      upsert(level.windows, {
+        ...existing,
+        ...candidate.windowConstruction,
+        id,
+        wallId: hostWall.id,
+        offset: minOffset,
+        width,
+        height: candidate.heightMetres || existing?.height || 1.2,
+        sill: candidate.sillMetres ?? existing?.sill ?? 0.8,
+        type: candidate.windowType || existing?.type,
+      })
+    }
+    return
+  }
   const { offset, width } = projectOpening(wall, points)!,
     opposite = offset
   if (candidate.kind === 'passage') {

@@ -84,7 +84,7 @@ export async function requestAnalysis(
         'Sync the current source scale and alignment before requesting interpretation',
       )
     }
-    const model = input.options.complex ? config.QWEN_MODEL_COMPLEX : config.QWEN_MODEL_PLAN
+    const model = config.QWEN_MODEL
     const [linked] =
       await tx`SELECT a.id,a.sha256,a.size,a.metadata,a.mime,a.state,s.raster_asset_id,s.page FROM source_plans s JOIN assets a ON a.id=s.original_asset_id
       WHERE s.project_id=${projectId} AND s.source_id=${source.id} AND a.project_id=${projectId}`
@@ -124,8 +124,8 @@ export async function requestAnalysis(
       documentHash: linked?.sha256,
       input: payload,
       model,
-      fastModel: config.QWEN_MODEL_FAST,
-      repairModel: config.QWEN_MODEL_REPAIR || model,
+      fastModel: config.QWEN_MODEL,
+      repairModel: config.QWEN_MODEL || model,
       promptVersion,
       schemaVersion: 5,
     })

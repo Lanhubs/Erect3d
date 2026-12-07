@@ -178,7 +178,7 @@ export async function analyze(
       'fixtures',
       'furniture-fixtures',
     ]
-    const model = fastPasses.some((fp) => pass.startsWith(fp)) ? config.QWEN_MODEL_FAST : analysis.model
+    const model = fastPasses.some((fp) => pass.startsWith(fp)) ? config.QWEN_MODEL : analysis.model
     await analysisProgress(db, job, pass, stages, proposals.map((_, index) => stages[index]).filter(Boolean))
     const callId = await db.begin(async (tx) => {
       await assertLease(tx, job)
@@ -245,16 +245,31 @@ export async function analyze(
           ? { code: error.status === 422 ? 'AI_SCHEMA_MISMATCH' : error.code }
           : classifyFailure(error)
       await db`UPDATE ai_calls SET failure_code=${failure.code} WHERE id=${callId}`
-      if (!auditing || signal.aborted) throw error
-      proposal = {
-        coordinatesVersion: 1,
-        coordinateSystem: 'normalized-image-top-left',
-        candidates: [],
-        warnings: [
-          'Fine measurements remain unclassified because the additional source audit was unavailable. The completed structure is retained.',
-        ],
+      // Never throw on AI_SCHEMA_MISMATCH - store a degraded proposal so the user
+      // can preview and correct on reload instead of burning tokens on retries.
+      if (failure.code === 'AI_SCHEMA_MISMATCH' && !signal.aborted) {
+        proposal = {
+          coordinatesVersion: 1,
+          coordinateSystem: 'normalized-image-top-left',
+          candidates: [],
+          warnings: [
+            'AI reconstruction returned a schema mismatch. The floor plan image is preserved - review and add walls manually, or retry reconstruction.',
+          ],
+        }
+        response = { proposal, usage: {} }
+      } else if (!auditing || signal.aborted) {
+        throw error
+      } else {
+        proposal = {
+          coordinatesVersion: 1,
+          coordinateSystem: 'normalized-image-top-left',
+          candidates: [],
+          warnings: [
+            'Fine measurements remain unclassified because the additional source audit was unavailable. The completed structure is retained.',
+          ],
+        }
+        response = { proposal }
       }
-      response = { proposal }
     }
     await db.begin(async (tx) => {
       await assertLease(tx, job)

@@ -1,11 +1,12 @@
 import type { AnalysisJob, Intelligence } from '../contracts/analysis'
-import type { Config } from '../config/env'
+import { readConfig, type Config } from '../config/env'
 import { QwenProvider } from '../modules/ai/qwen'
 import { analysisPasses } from '../modules/ai/reconcile'
 import { buildFinalProposal } from './final-proposal'
 import { validateArchitecturalCompleteness } from './architectural-completeness'
 import { fixtureProject } from '../../../client/src/domain/fixture'
 import { convertProposal } from '../../../client/src/intelligence/convertProposal'
+const config = readConfig()
 
 export async function runReferenceFloorPlanAnalysis(input: {
   bytes: Uint8Array
@@ -16,9 +17,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
   config: Config
 }) {
   const { bytes, width, height, measured, sourceText, config } = input
-  if (!config.DASHSCOPE_API_KEY)
-    throw new Error('DASHSCOPE_API_KEY is not configured in the API environment.')
-  const provider = new QwenProvider(config.DASHSCOPE_API_KEY)
+  const provider = new QwenProvider()
   const proposals: Intelligence[] = []
   for (const pass of analysisPasses('full', measured.complex, false, true, true)) {
     console.log(`${pass}: request started`)
@@ -43,7 +42,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
         candidates,
         pass,
         sourceText: sourceText.status === 'unavailable' ? undefined : sourceText,
-        model: config.QWEN_MODEL_PLAN,
+        model: config.QWEN_MODEL,
         sourceFeatureInventory,
         purpose: 'rebuild',
         engine: 'backend',
@@ -117,10 +116,13 @@ export async function runReferenceFloorPlanAnalysis(input: {
     })
     return {
       proposal,
-      project: convertProposal(project, job, 'reference-floor-plan-analysis', proposal.candidates, {
-        width,
-        height,
-      }),
+      project: (() => {
+        const { document } = convertProposal(project, job, 'reference-floor-plan-analysis', proposal.candidates, {
+          width,
+          height,
+        })
+        return document
+      })(),
     }
   }
   const sourceFeatures = proposals.find((item) => item.sourceFeatureInventory)?.sourceFeatureInventory || []
@@ -147,7 +149,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
         height,
         candidates: first.proposal.candidates,
         pass: 'validated-model-repair',
-        model: config.QWEN_MODEL_PLAN,
+        model: config.QWEN_MODEL,
         sourceText,
         sourceFeatureInventory: sourceFeatures,
         validationIssues: issues.map((issue) => `${issue.code}: ${issue.message}`),

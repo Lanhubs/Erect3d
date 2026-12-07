@@ -38,7 +38,6 @@ export function PresentationPipeline({
     failed.current = true
     dispose.current()
     failure.current?.()
-    if (import.meta.env.DEV) console.warn('3D rendering stopped after a graphics failure.', error)
   }, [])
   useEffect(() => {
     const native = gl as unknown as { onError?: (error: unknown) => void },
@@ -123,7 +122,6 @@ export function PresentationPipeline({
         invalidate()
       } catch (error) {
         // A viewport that cannot afford the composer still has to draw.
-        if (import.meta.env.DEV) console.warn('Ambient occlusion fell back to a direct render.', error)
       }
     }
     void prepare()

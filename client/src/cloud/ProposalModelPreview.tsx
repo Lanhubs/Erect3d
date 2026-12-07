@@ -103,8 +103,12 @@ export function ProposalModelPreview({
       }
       const converted = candidates.length
         ? convertProposal(project, input, 'preview', candidates, source)
-        : project
-      return { project: designs.length ? applyDesigns(converted, levelId, designs) : converted, issue: '' }
+        : { document: project, warnings: [] as string[] }
+      return {
+        project: designs.length ? applyDesigns(converted.document, levelId, designs) : converted.document,
+        issue: '',
+        warnings: converted.warnings,
+      }
     } catch (error) {
       return { project, issue: (error as Error).message }
     }
@@ -172,6 +176,12 @@ export function ProposalModelPreview({
                 </button>
               </nav>
               {preview.issue && <p role="alert">Proposal needs correction: {preview.issue}</p>}
+              {preview.warnings?.length && (
+                <p role="status" style={{ fontSize: '0.85rem', color: '#666' }}>
+                  {preview.warnings.join(' ')}
+                </p>
+              )}
+              {preview.warnings?.length && console.warn('[ProposalModelPreview] warnings:', preview.warnings)}
               {serverError && <p role="alert">Server model needs correction: {serverError}</p>}
               {applyError && <p role="alert">{applyError}</p>}
               {enhanced && serverRequest && !serverModel ? (

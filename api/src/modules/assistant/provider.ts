@@ -1,7 +1,5 @@
-import { qwenFetch } from '../ai/qwen-fetch'
-import { classifyFailure, ProviderFailure } from '../ai/provider'
-import { OpenAI } from 'openai'
 import type { ChatCompletionTool, ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import type { QwenProvider } from '../ai/qwen'
 export type Content = ChatCompletionMessageParam
 export type AgentReply = { content: Content; text: string; usage?: Record<string, number | undefined> }
 export interface EditingProvider {
@@ -12,8 +10,8 @@ export interface EditingProvider {
     signal: AbortSignal,
   ): Promise<AgentReply>
 }
-export const assistantModel = (config: { QWEN_MODEL_AGENT?: string }) =>
-  config.QWEN_MODEL_AGENT || 'qwen3.8-max'
+export const assistantModel = (config: { QWEN_MODEL?: string }) =>
+  config.QWEN_MODEL || 'qwen3.8-max'
 export const editingInstructions = `You are the Erect3D design assistant. Help edit the existing semantic building, never invent a successful action.
 Work only inside the supplied scope. Selection and level IDs refer to the actual model. Inspect entities and schemas before editing. The initial context already contains inspect_model, targetFloor geometry and the furnitureCatalog schema; reuse these rather than fetching them again. Inspect more collections only when the capped context lacks evidence needed for the change.
 All model coordinates and distances are metres; angles are degrees except architectural systems whose schema documents radians.
@@ -38,54 +36,4 @@ Do not say changes were applied; describe a proposal ready to preview. A failed 
 Describe proposals in conditional language, such as 'would change'. Do not say an element 'has been updated' before Apply.
 Respond plainly and briefly. Do not expose internal entity IDs, enum keys, tool arguments, JSON or private thought processes to the user.`
 
-export class QwenEditingProvider implements EditingProvider {
-  private client: OpenAI
-
-  constructor(key: string, baseURLOrTransport?: string | ((...args: any[]) => Promise<Response>)) {
-    const customFetch = typeof baseURLOrTransport === 'function' ? baseURLOrTransport : qwenFetch
-    const baseURL =
-      typeof baseURLOrTransport === 'string' && baseURLOrTransport
-        ? baseURLOrTransport
-        : 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1'
-    this.client = new OpenAI({
-      apiKey: key,
-      baseURL,
-      fetch: customFetch as any,
-    })
-  }
-
-  async next(model: string, history: Content[], tools: any[], signal: AbortSignal): Promise<AgentReply> {
-    try {
-      const response = await this.client.chat.completions.create(
-        {
-          model,
-          messages: [{ role: 'system', content: editingInstructions }, ...history] as any,
-          tools: tools.map((t) => ({ type: 'function', function: t })),
-          tool_choice: 'auto',
-          temperature: 0,
-          max_tokens: 32768,
-          stream: false,
-        },
-        { signal },
-      )
-
-      const message = response.choices[0]?.message
-      if (response.choices[0]?.finish_reason === 'length')
-        throw new ProviderFailure('AI_RESPONSE_LIMIT', false)
-      if (!message?.tool_calls?.length && !message?.content)
-        throw new ProviderFailure('AI_RESPONSE_EMPTY', false)
-
-      return {
-        content: message as Content,
-        text: message?.content || '',
-        usage: {
-          promptTokens: response.usage?.prompt_tokens,
-          outputTokens: response.usage?.completion_tokens,
-          totalTokens: response.usage?.total_tokens,
-        },
-      }
-    } catch (error) {
-      throw classifyFailure(error)
-    }
-  }
-}
+export type { QwenProvider } from '../ai/qwen'
