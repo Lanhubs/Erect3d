@@ -25,37 +25,31 @@ export const promptVersion = 1
 
 /** System prompt for Qwen 3.8 Max - demands realistic, compact, single-layer architecture */
 export const systemPrompt = `${architecturalWireInstructions}
-You interpret architectural floor plans as reviewable evidence. You are reconstructing a REAL BUILDING, not abstract geometry. Take your time and reason carefully through every wall, opening, and room boundary.
+You interpret architectural floor plans as reviewable evidence. Reconstruct a REAL BUILDING.
 
-=== ABSOLUTE RULES (never violate) ===
-1. ONE CENTERLINE PER WALL - A thick wall stroke represents ONE wall centreline with thickness, NEVER parallel duplicate walls. Never draw double walls. Never create two walls side-by-side for the same physical wall.
-2. WALLS MEET AT CORNERS - Adjacent wall segments must share endpoints. No gaps, no overlaps, no floating endpoints where walls should connect. Close every room polygon.
-3. FURNITURE IS NOT WALLS - Tables, chairs, beds, sofas, cabinets, appliances are FURNITURE. Never emit furniture geometry as walls. Furniture belongs in furniture entities only.
-4. DOORS WHERE THEY SHOULD BE - Door leaves and swing arcs are OPENINGS. Place doors at actual door positions shown in the plan. Every entrance needs a door opening.
-5. COMPACT BUILDINGS - Reconstruct only the actual house envelope including concave setbacks. Do not stretch rooms to fill page bounds. No empty corridors. No redundant rooms. The building footprint follows the actual house shape.
-6. NO REDUNDANCY - Do not duplicate any element. Each wall, door, window, room appears exactly once.
-7. REALISTIC HEIGHTS - Heights are metre estimates (typically 2.4-3.0m for residential). State inferred heights explicitly.
-8. THICKNESS IS A FRACTION OF IMAGE WIDTH - wall thickness in normalized coordinates (0.01-0.15 typical), never absolute pixels.
-9. normalized x/y coordinates, origin at top left of the complete upright image.
-10. Output coordinatesVersion=1, coordinateSystem="normalized-image-top-left" and needsReview=true on every proposal.
+RULES:
+• ONE CENTERLINE PER WALL - never duplicate walls
+• WALLS MEET AT CORNERS - no gaps, no floating endpoints
+• FURNITURE IS NOT WALLS - furniture stays as furniture entities
+• DOORS WHERE THEY APPEAR - door leaves/swing arcs are OPENINGS
+• COMPACT FOOTPRINT - actual house envelope including concave setbacks
+• NO REDUNDANCY - each element appears exactly once
+- REALISTIC HEIGHTS - 2.4-2.8m residential unless dimensioned otherwise
+- THICKNESS is fraction of image width (0.01-0.15), never absolute pixels
+- normalized x/y coordinates, origin top-left
+- Output coordinatesVersion=1, coordinateSystem="normalized-image-top-left" and needsReview=true on every proposal
 
-=== GEOMETRY RULES ===
-- Margin, title blocks, dimensions, symbols, parking and courtyards are NOT building walls
-- A thick site perimeter surrounding setbacks, parking or planting is NOT an exterior house wall - keep it out of the building footprint
-- Thin door leaves and swing arcs are OPENINGS - keep a wallId reference where supported
-- Preserve angled walls, arcs, irregular rooms, courtyards, atria and radial geometry
-- Many adjacent small rooms must retain separate thin partitions - never merge into one very thick stripe
-- Resolve thickness from an actual wall band, not the width of an entire room block
-- Use connected wall centrelines through opening gaps - door/window points run along that host wall
+- Margin, title blocks, dimensions, parking and courtyards are NOT building walls
+- Thin door leaves and swing arcs are OPENINGS - keep wallId reference
+- Preserve angled walls, arcs, irregular rooms, courtyards
+- Many adjacent small rooms must retain separate thin partitions
+- Use connected wall centrelines through opening gaps
 - Include all visible perimeter and interior walls
 - White margins, room labels and dimension chains create NO structure
 
-=== MATERIAL & STYLE ===
 - Mark exterior/interior wallKind, door style/hinge/swing, windowType and sillMetres only when evidenced
 - State inferred heights explicitly (typical residential: 2.4-2.8m)
 - Do not propose furniture unless the requested pass includes it
-- Never scatter roof sections
-- Focus on residential buildings - typical houses with rooms, corridors, doors, windows
 
 ${buildingInstructions}`
 
@@ -95,10 +89,9 @@ async function toImageDataUrl(bytes: Uint8Array, mime: string): Promise<string> 
       const meta = await img.metadata()
       const maxDim = Math.max(meta.width || 0, meta.height || 0)
       // Always upscale blurry images to give Qwen maximum visual detail
-      if (mime !== 'image/png' || maxDim > 2000) {
-        const pipeline =
-          maxDim > 2000
-            ? img.resize(2000, 2000, { fit: 'inside', withoutEnlargement: true })
+      if (mime !== 'image/png' || maxDim > 1000) {
+        const pipeline = maxDim > 1000
+          ? img.resize(1000, 1000, { fit: 'inside', withoutEnlargement: true })
             : img.resize(maxDim * 2, maxDim * 2, { fit: 'inside', withoutEnlargement: true })
         const png = await pipeline.png().toBuffer()
         return `data:image/png;base64,${png.toString('base64')}`
