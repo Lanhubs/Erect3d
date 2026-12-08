@@ -29,6 +29,59 @@ export function imageToWorld(
       (input.alignment?.z || 0),
   }
 }
+
+/**
+ * Snap wall endpoints that are within `tolerance` metres of each other to the same
+ * coordinate. Qwen's normalized coordinates, when converted to world metres, often
+ * have endpoints that are close but not exact at corners. Without snapping,
+ * `enclosedSpaces` cannot form closed rooms because walls don't meet at junctions.
+ */
+function snapWallEndpoints(walls: { start: Point; end: Point }[], tolerance = 0.08) {
+  const allEndpoints: Point[] = []
+  for (const wall of walls) {
+    allEndpoints.push(wall.start, wall.end)
+  }
+  // Union-find: cluster endpoints within tolerance
+  const parent = Array.from({ length: allEndpoints.length }, (_, i) => i)
+  const find = (x: number) => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]]
+      x = parent[x]
+    }
+    return x
+  }
+  const union = (a: number, b: number) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent[ra] = rb
+  }
+  for (let i = 0; i < allEndpoints.length; i++)
+    for (let j = i + 1; j < allEndpoints.length; j++) {
+      const d = Math.hypot(
+        allEndpoints[j].x - allEndpoints[i].x,
+        allEndpoints[j].z - allEndpoints[i].z,
+      )
+      if (d <= tolerance) union(i, j)
+    }
+  // Compute centroid per cluster
+  const clusters = new Map<number, Point[]>()
+  for (let i = 0; i < allEndpoints.length; i++) {
+    const root = find(i)
+    const list = clusters.get(root) || []
+    list.push(allEndpoints[i])
+    clusters.set(root, list)
+  }
+  const centroids = new Map<number, Point>()
+  for (const [root, pts] of clusters) {
+    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
+    const cz = pts.reduce((s, p) => s + p.z, 0) / pts.length
+    centroids.set(root, { x: cx, z: cz })
+  }
+  // Map each endpoint index to its cluster centroid
+  const snapped = new Map<number, Point>()
+  for (let i = 0; i < allEndpoints.length; i++) snapped.set(i, centroids.get(find(i))!)
+  return snapped
+}
 export function convertProposal(
   project: Project,
   input: AnalysisInput,
@@ -70,22 +123,48 @@ export function convertProposal(
       assumptions: candidate.uncertainties,
     }
   }
+
+  // ---- Pass 1: convert wall points to world coordinates and collect endpoints ----
+  const wallEndpoints: { start: Point; end: Point }[] = []
+  const wallCandidates: Array<{
+    candidate: any
+    worldPoints: Point[]
+    existing: Wall | undefined
+  }> = []
   for (const candidate of chosen.filter((candidate) => candidate.kind === 'wall')) {
-    const points = candidate.points.map(world),
-      walls: Wall[] = []
-    if (points.length < 2) throw new ApiError(422, 'INVALID_CANDIDATE', 'Wall requires two points')
+    const points = candidate.points.map(world)
+    if (points.length < 2) {
+      warnings.push(
+        `Skipping wall ${candidate.id}: requires at least two points, got ${points.length}.`,
+      )
+      continue
+    }
     const existing = candidate.targetId
       ? level.walls.find((wall) => wall.id === candidate.targetId)
       : undefined
     if (candidate.targetId && (!existing || points.length !== 2))
       throw new ApiError(422, 'INVALID_TARGET', 'A wall correction must reference one existing wall')
+    wallCandidates.push({ candidate, worldPoints: points, existing })
+    // Collect each segment's endpoints for snapping
+    for (let index = 0; index < points.length - 1; index++) {
+      wallEndpoints.push({ start: points[index], end: points[index + 1] })
+    }
+  }
+
+  // ---- Pass 2: snap endpoints that should meet at corners ----
+  const snapped = snapWallEndpoints(wallEndpoints)
+
+  // ---- Pass 3: build walls with snapped endpoints ----
+  let endpointIndex = 0
+  for (const { candidate, worldPoints: points, existing } of wallCandidates) {
+    const walls: Wall[] = []
     for (let index = 0; index < points.length - 1; index++) {
       const wall: Wall = {
         material: 'plaster',
         ...existing,
         id: existing?.id || entityId(candidate.id, String(index)),
-        start: points[index],
-        end: points[index + 1],
+        start: snapped.get(endpointIndex)!,
+        end: snapped.get(endpointIndex + 1)!,
         thickness: candidate.thickness
           ? candidate.thickness * dimensions.width * input.calibration.metresPerPixel
           : existing?.thickness || 0.2,
@@ -103,6 +182,7 @@ export function convertProposal(
       }
       walls.push(wall)
       record(wall.id, candidate)
+      endpointIndex += 2
     }
     hostMap.set(candidate.id, walls)
     if (existing) level.walls[level.walls.indexOf(existing)] = walls[0]
@@ -144,11 +224,10 @@ export function convertProposal(
         })
         continue
       }
-      throw new ApiError(
-        422,
-        'MANUAL_REVIEW_REQUIRED',
-        'Unknown geometry and voids require explicit domain edits; stairs need an opening and target level',
+      warnings.push(
+        `Skipping ${candidate.kind} ${candidate.id}: requires explicit domain edits; not rendered in preview.`,
       )
+      continue
     }
     if (candidate.kind === 'door' || candidate.kind === 'window' || candidate.kind === 'passage') {
       appendOpening(level, candidate, points, hostMap, id, warnings)
@@ -192,8 +271,12 @@ export function convertProposal(
         else level.columns.push(column)
       } else {
         const type = furnitureTypes.find((type) => type === candidate.furnitureType)
-        if (!type || type === 'unknown')
-          throw new ApiError(422, 'MANUAL_REVIEW_REQUIRED', 'Choose a known furniture type')
+        if (!type || type === 'unknown') {
+          warnings.push(
+            `Skipping furniture ${candidate.id}: unknown furniture type '${candidate.furnitureType}'.`,
+          )
+          continue
+        }
         level.furniture ||= []
         level.furniture.push({
           id,
@@ -251,9 +334,11 @@ function appendOpening(
     const projected = points.map((point) => nearestWallOffset(hostWall, point))
     const offsets = projected.map((p) => p.offset)
     const wallLen = wallLength(hostWall)
-    const minOffset = Math.max(0, Math.min(...offsets))
-    const maxOffset = Math.min(wallLen, Math.max(...offsets))
-    const width = Math.max(0.05, maxOffset - minOffset)
+    // Clamp minOffset to leave room for minimum width, and clamp maxOffset
+    // to not exceed wall length. Guarantees minOffset + width <= wallLen.
+    const minOffset = Math.max(0, Math.min(wallLen - 0.05, Math.min(...offsets)))
+    const maxOffset = Math.min(wallLen, Math.max(minOffset + 0.05, Math.max(...offsets)))
+    const width = maxOffset - minOffset
     console.warn(
       `[convertProposal] INVALID_HOST auto-correct: opening ${candidate.id} (${candidate.kind}) points corrected to host wall ${hostWall.id} gap (offset ${minOffset.toFixed(2)}m, width ${width.toFixed(2)}m). Review before applying.`,
     )

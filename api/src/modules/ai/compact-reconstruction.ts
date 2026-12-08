@@ -147,7 +147,22 @@ export const compactReconstruction = z
     warnings: z.array(z.string().max(1000)).max(40),
   })
   .strict()
-const imagePoint = ([x, y]: [number, number]) => ({ x, y })
+const imagePoint = (pt: any) => {
+  // Coerce any point shape to {x, y}. Accepts [x, y], [x], {x, y}, {x, z}, or garbage.
+  // Never returns undefined for x or y — always a finite number in [0, 1].
+  let x: number, y: number
+  if (Array.isArray(pt)) {
+    x = typeof pt[0] === 'number' && Number.isFinite(pt[0]) ? pt[0] : 0
+    y = typeof pt[1] === 'number' && Number.isFinite(pt[1]) ? pt[1] : 0
+  } else if (pt && typeof pt === 'object') {
+    x = typeof pt.x === 'number' && Number.isFinite(pt.x) ? pt.x : (typeof pt.z === 'number' && Number.isFinite(pt.z) ? pt.z : 0)
+    y = typeof pt.y === 'number' && Number.isFinite(pt.y) ? pt.y : 0
+  } else {
+    x = 0
+    y = 0
+  }
+  return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }
+}
 
 /** The vector walls the reading keeps, taken from the exact geometry the drawing stated. */
 function keptVectorWalls(refs: string[] | undefined, measurements: Candidate[]): Candidate[] {
@@ -332,8 +347,13 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
     },
   })
 
+  // Build output once — reused by both the strict parse and the coercion fallbacks.
+  // NEVER throw AI_SCHEMA_MISMATCH from here — always return a reviewable result
+  // so the user can preview and correct instead of burning tokens on retries.
+  const output = buildOutput()
+
   try {
-    return intelligenceSchema.parse(buildOutput())
+    return intelligenceSchema.parse(output)
   } catch (parseError: any) {
     const issues = parseError.issues?.map((i: any) => `${i.path.join('.')}: ${i.code}`) || [String(parseError.message)]
     console.log('[AI_SCHEMA_MISMATCH] expandReconstruction final parse - coercing fallback', {
@@ -343,7 +363,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
 
     // Retry once with a minimal safe understanding block
     const safeOutput = {
-      ...buildOutput(),
+      ...output,
       understanding: {
         buildingType: 'residential',
         footprint: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],

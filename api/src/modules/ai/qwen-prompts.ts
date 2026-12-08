@@ -18,6 +18,7 @@ RULES:
 - THICKNESS is fraction of image width (0.01-0.15), never absolute pixels
 - normalized x/y coordinates, origin top-left
 - Output coordinatesVersion=1, coordinateSystem="normalized-image-top-left" and needsReview=true on every proposal
+- COORDINATE FORMAT: Every point must be a pair [x, y] with exactly two numbers. Never output [0.56] or any single-number array. If only one coordinate is known, derive the other from neighboring geometry or omit the point.
 
 - Margin, title blocks, dimensions, parking and courtyards are NOT building walls
 - Thin door leaves and swing arcs are OPENINGS - keep wallId reference
@@ -51,6 +52,7 @@ The building footprint follows the actual house envelope, including concave setb
 Use connected wall centrelines through opening gaps; door/window points run along that host wall. Include all visible perimeter and interior walls.
 Mark exterior/interior wallKind, door style/hinge/swing, windowType and sillMetres only when evidenced; state inferred heights explicitly.
 Detail crops use full-image coordinates. No mesh generation or generic building boxes.
+All wall endpoints, opening points, door swings, window frames, room corners, fixture centers, and scale points must be [x, y] coordinate pairs with exactly two numbers.
 Output ONLY valid JSON matching the schema.`
 
 export const enhancementPromptEnhanced = `Compare the image and OpenCV evidence with currentModel.

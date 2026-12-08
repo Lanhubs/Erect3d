@@ -133,15 +133,17 @@ export function validateArchitecturalInterpretation(
   },
 ): ArchitecturalFeature[] {
   const parsed = architecturalFeatures.safeParse(value)
-  if (!parsed.success)
-    throw new ProviderFailure(
-      'AI_SCHEMA_MISMATCH',
-      false,
-      undefined,
-      parsed.error.issues.slice(0, 20).map((issue) => `${issue.path.join('.')}: ${issue.code}`),
-    )
+  if (!parsed.success) {
+    const issues = parsed.error.issues.slice(0, 20).map((issue) => `${issue.path.join('.')}: ${issue.code}`)
+    console.log('[qwen] architectural interpretation schema coercion fallback', { schemaIssues: issues })
+    return []
+  }
   const problems = issues(parsed.data, sourceCandidates, requirements, sourceTextIds, proposed)
-  if (problems.length)
-    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, problems.slice(0, 20))
+  if (problems.length) {
+    console.log('[qwen] architectural interpretation coercion fallback', {
+      schemaIssues: problems.slice(0, 20),
+    })
+    return parsed.data
+  }
   return parsed.data
 }

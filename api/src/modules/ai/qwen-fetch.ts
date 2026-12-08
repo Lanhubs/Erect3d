@@ -152,10 +152,10 @@ export function createQwenFetch(
         if (
           body.model &&
           typeof body.model === 'string' &&
-          body.model.includes('qwen') &&
-          body.enable_thinking === undefined
+          body.model.includes('qwen')
         ) {
-          body.enable_thinking = true
+          // enable_thinking is caller-controlled via IntelligenceInput.enable_thinking.
+          // Do not override here; pass through exactly what the caller set.
           nextInit.body = JSON.stringify(body)
           const headers = new Headers(nextInit.headers)
           headers.delete('content-length')
@@ -188,7 +188,7 @@ export function createQwenFetch(
       }
     }
 
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       nextInit.signal?.throwIfAborted()
       try {
         if (baseFetcher === globalThis.fetch && targetUrl.protocol === 'https:') {
@@ -213,6 +213,7 @@ export function createQwenFetch(
         throw error
       }
     }
+    throw new Error('qwen-fetch: all fetch attempts exhausted')
   }
 }
 

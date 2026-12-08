@@ -151,7 +151,7 @@ export async function directRegions(
     try {
       const deadline = input.pass === 'global-understanding' ? (input.document ? 65000 : 25000) : 40000
       const response = await provider.interpret(
-        input,
+        { ...input, enable_thinking: false },
         AbortSignal.any([callSignal, AbortSignal.timeout(Math.min(config.AI_TIMEOUT_MS, deadline))]),
       )
       const proposal = parse(intelligenceSchema, response.proposal)

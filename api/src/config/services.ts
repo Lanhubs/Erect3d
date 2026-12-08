@@ -43,14 +43,14 @@ export function createServices(
   const editingProvider =
     overrides.editingProvider ||
     (config.DASHSCOPE_API_KEY
-      ? (provider as EditingProvider)
+      ? (provider as unknown as EditingProvider)
       : undefined)
   // The build guide's AI layer is opt-in per deployment (GUIDE_AI_ENABLED) so a
   // borrowed key can never be spent by accident.
   const guideProvider =
     overrides.guideProvider ||
     (config.DASHSCOPE_API_KEY && config.GUIDE_AI_ENABLED === 'true'
-      ? (provider as GuideProvider)
+      ? (provider as unknown as GuideProvider)
       : undefined)
   const telemetry =
     overrides.telemetry ||

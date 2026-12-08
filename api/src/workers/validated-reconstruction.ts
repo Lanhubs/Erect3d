@@ -125,7 +125,7 @@ export async function validatedReconstruction(
       let response
       try {
         response = await provider.interpret(
-          { ...(await repairSourceContext(source, proposal, quality)), pass: 'validated-model-repair' },
+          { ...(await repairSourceContext(source, proposal, quality)), pass: 'validated-model-repair', enable_thinking: false },
           AbortSignal.any([signal, AbortSignal.timeout(config.AI_TIMEOUT_MS)]),
         )
         repaired = parse(intelligenceSchema, response.proposal)

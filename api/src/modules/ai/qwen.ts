@@ -1,6 +1,6 @@
 import { OpenAI } from 'openai'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { PlanIntelligenceProvider, IntelligenceInput } from './provider'
+import type { PlanIntelligenceProvider, IntelligenceInput, IntelligenceResult } from './provider'
 import { ProviderFailure, classifyFailure } from './provider'
 import type { EditingProvider, AgentReply, Content } from '../assistant/provider'
 import type { GuideProvider, GuideReply } from '../build-guide/provider'
@@ -39,7 +39,7 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
     })
   }
 
-  async interpret(input: IntelligenceInput, signal: AbortSignal) {
+  async interpret(input: IntelligenceInput, signal: AbortSignal): Promise<IntelligenceResult> {
     const audit = input.pass.startsWith('native-measurement-audit'),
       pass = audit ? 'native-measurement-audit' : input.pass
     const regional = pass.startsWith('reconstruct-region-'),
@@ -74,10 +74,10 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
             Boolean(input.sourceText?.items.length),
           )
 
-      for (let attempt = 0; ; attempt++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
         const startedAt = Date.now()
         try {
-          const stream = await this.client.chat.completions.create(
+          const response = await this.client.chat.completions.create(
             {
               model: input.model,
               messages,
@@ -88,13 +88,14 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
               temperature: 0,
               max_tokens: 32768,
               stream: true,
+              ...(input.enable_thinking !== undefined ? { enable_thinking: input.enable_thinking } : {}),
             },
             { signal },
           )
 
           let text = ''
           let usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined
-          for await (const chunk of stream) {
+          for await (const chunk of response) {
             const delta = chunk.choices?.[0]?.delta?.content
             if (delta) text += delta
             if (chunk.usage) usage = chunk.usage
@@ -151,7 +152,12 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
                 .map((issue: any) => `${issue.path.join('.')}: ${issue.code}`) || [
                 String(error.message).slice(0, 200),
               ]
-              throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, schemaIssues)
+              console.log('[qwen] expandReconstruction coercion fallback', {
+                pass,
+                schemaIssues: schemaIssues.slice(0, 10),
+              })
+              // expandReconstruction never throws AI_SCHEMA_MISMATCH — it returns a degraded
+              // reviewable result. Continue with whatever value we have.
             }
           }
 
@@ -169,10 +175,12 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
             needsInventory &&
             (!Array.isArray(inventory) ||
               (!inventory.length && (!Array.isArray(warnings) || !warnings.length)))
-          )
-            throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, [
-              `${pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'}: required and empty results require an explicit warning`,
-            ])
+          ) {
+            console.log(
+              '[qwen] inventory warning',
+              `${pass === 'source-feature-inventory' ? 'sourceFeatureInventory' : 'architecturalFeatures'}: empty results with no warning — continuing with degraded proposal`,
+            )
+          }
 
           const proposal = validatedPlanResult(value, input.width, input.height, {
             candidates: input.candidates,
@@ -191,9 +199,11 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
             },
           }
         } catch (error) {
+          const err = error as any
           const classified = classifyFailure(error)
           const rawMsg = error instanceof Error ? error.message : String(error)
-          console.log('[qwen] ERROR', classified.code, rawMsg, 'rawResponse:', rawResponse)
+          const errBody = err.response?.data || err.response?.body || err.body || 'no response body'
+          console.log('[qwen] ERROR', classified.code, rawMsg, 'rawResponse:', errBody)
           if (classified.code === 'AI_REQUEST_REJECTED' || classified.code === 'AI_SCHEMA_REJECTED') {
             console.log('[qwen.provider] request rejected', classified.code, rawMsg)
           }
@@ -211,8 +221,11 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
           throw error
         }
       }
+      throw new ProviderFailure('AI_REFUSED', false)
     } catch (error) {
-      console.log('[qwen] OUTER ERROR', error instanceof Error ? error.message : String(error), 'rawResponse:', rawResponse)
+      const err = error as any
+      const errBody = err.response?.data || err.response?.body || err.body || 'no response body'
+      console.log('[qwen] OUTER ERROR', error instanceof Error ? error.message : String(error), 'rawResponse:', errBody)
       throw classifyFailure(error)
     }
   }

@@ -46,6 +46,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
         sourceFeatureInventory,
         purpose: 'rebuild',
         engine: 'backend',
+        enable_thinking: false,
       },
       AbortSignal.timeout(config.AI_TIMEOUT_MS),
     )
@@ -155,6 +156,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
         validationIssues: issues.map((issue) => `${issue.code}: ${issue.message}`),
         purpose: 'rebuild',
         engine: 'backend',
+        enable_thinking: false,
       },
       AbortSignal.timeout(config.AI_TIMEOUT_MS),
     )

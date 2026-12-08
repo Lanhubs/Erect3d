@@ -32,6 +32,8 @@ export type IntelligenceInput = {
   designMode?: 'faithful' | 'creative'
   designReference?: { bytes: Uint8Array; mime: string }
   crop?: { bytes: Uint8Array; mime: string }
+  /** When set, overrides the Qwen thinking mode for this call. Omit to use qwenFetch default. */
+  enable_thinking?: boolean
 }
 export type IntelligenceResult = { proposal: Intelligence; usage?: Record<string, number | undefined> }
 export interface PlanIntelligenceProvider {
