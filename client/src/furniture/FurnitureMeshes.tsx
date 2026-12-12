@@ -9,6 +9,7 @@ import { materialKey } from './resources'
 import { useRenderResources } from '../rendering/RenderResources'
 import { geometryKey } from './geometry'
 import { partTransform } from './partTransform'
+import { furnitureDatum } from '../geometry/slabDatum'
 import type { FurnitureObject } from './types'
 type Instance = { id: string; matrix: Matrix4 }
 function Batch({
@@ -53,11 +54,13 @@ function GltfFurnitureItem({
   url,
   select,
   fallback,
+  datum,
 }: {
   object: FurnitureObject
   url: string
   select: (selection: Selection) => void
   fallback: () => void
+  datum: number
 }) {
   const [model, setModel] = useState<Group | null>(null)
   useEffect(() => {
@@ -74,7 +77,7 @@ function GltfFurnitureItem({
   if (!model) return null
   return (
     <group
-      position={[object.position.x, 0, object.position.z]}
+      position={[object.position.x, datum, object.position.z]}
       rotation={[0, (-object.rotation * Math.PI) / 180, 0]}
       scale={[object.width, object.height, object.depth]}
       onClick={(event) => {
@@ -115,7 +118,10 @@ export function FurnitureMeshes({
       for (const part of furnitureParts(object)) {
         const key = `${geometryKey(part)}:${materialKey(part)}`
         const batch = groups.get(key) || { part, instances: [] }
-        batch.instances.push({ id: object.id, matrix: partTransform(object, part) })
+        batch.instances.push({
+          id: object.id,
+          matrix: partTransform(object, part, furnitureDatum(level, object.position)),
+        })
         groups.set(key, batch)
       }
     }
@@ -134,12 +140,17 @@ export function FurnitureMeshes({
           object={object}
           url={url}
           select={select}
+          datum={furnitureDatum(level, object.position)}
           fallback={() => setFailedUrls((prev) => ({ ...prev, [url]: true }))}
         />
       ))}
       {selected && (
         <mesh
-          position={[selected.position.x, 0.02, selected.position.z]}
+          position={[
+            selected.position.x,
+            furnitureDatum(level, selected.position) + 0.02,
+            selected.position.z,
+          ]}
           rotation={[-Math.PI / 2, 0, (-selected.rotation * Math.PI) / 180]}
         >
           <planeGeometry args={[selected.width + 0.08, selected.depth + 0.08]} />

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { compactReconstructionSchema, expandReconstruction } from '../src/modules/ai/compact-reconstruction'
 import { analysisPasses } from '../src/modules/ai/passes'
+import { validatedPlanResult } from '../src/modules/ai/plan-result'
 const source = {
   buildingType: 'arena',
   footprint: [
@@ -78,7 +79,7 @@ test('one compact interpretation retains exact geometry, hosts, sport context an
       },
     ],
   })
-  expect(glazed.candidates.find((c) => c.id === 'window-source')).toMatchObject({
+  expect(glazed.candidates.find((c: any) => c.id === 'window-source')).toMatchObject({
     kind: 'window',
     wallId: 'w1',
     windowConstruction: { mullions: 2 },
@@ -90,9 +91,15 @@ test('one compact interpretation retains exact geometry, hosts, sport context an
       [0.2, 0.1],
     ],
   }
-  expect(() => expandReconstruction({ ...source, walls: [bad] })).toThrow()
-  const walls = result.candidates.filter((item) => item.kind === 'wall')
-  const measured = walls.map((item, index) => ({ ...item, id: `cv_wall_${index}` }))
+  const recovered = validatedPlanResult(
+    expandReconstruction({ ...source, buildingType: 'house', walls: [bad] }),
+    1000,
+    700,
+  )
+  expect(recovered.candidates.some((candidate: any) => candidate.id === 'bad')).toBe(false)
+  expect(recovered.candidates.some((candidate: any) => candidate.id === 'd1')).toBe(true)
+  const walls = result.candidates.filter((item: any) => item.kind === 'wall')
+  const measured = walls.map((item: any, index: number) => ({ ...item, id: `cv_wall_${index}` }))
   const refs = expandReconstruction(
     {
       ...source,
@@ -109,10 +116,12 @@ test('one compact interpretation retains exact geometry, hosts, sport context an
     },
     measured,
   )
-  expect(refs.candidates.filter((item) => item.kind === 'wall')).toHaveLength(1)
+  expect(refs.candidates.filter((item: any) => item.kind === 'wall')).toHaveLength(1)
   expect(refs.candidates[0].points).toEqual(measured[0].points)
   expect(refs.understanding?.scale?.origin).toBe('inferred')
-  expect(() => expandReconstruction({ ...source, wallRefs: [9] }, measured)).toThrow()
+  const invalidRefs = expandReconstruction({ ...source, wallRefs: [9] }, measured)
+  expect(invalidRefs.candidates.some((candidate: any) => candidate.id.startsWith('cv_wall_'))).toBe(false)
+  expect(invalidRefs.dispositions?.every((disposition: any) => disposition.decision === 'defer')).toBe(true)
   const hosted = expandReconstruction(
     {
       ...source,
@@ -133,8 +142,8 @@ test('one compact interpretation retains exact geometry, hosts, sport context an
     },
     measured,
   )
-  expect(hosted.candidates.find((item) => item.kind === 'door')?.wallId).toBe(measured[0].id)
-  expect(() => expandReconstruction(source, measured)).toThrow()
+  expect(hosted.candidates.find((item: any) => item.kind === 'door')?.wallId).toBe(measured[0].id)
+  expect(expandReconstruction(source, measured).dispositions?.[0]?.decision).toBe('defer')
 })
 test('dense measurement grammar stays constant while every source label remains mandatory', () => {
   const schema = compactReconstructionSchema(0)
@@ -150,23 +159,18 @@ test('dense measurement grammar stays constant while every source label remains 
   expect(result.dispositions).toHaveLength(481)
   const missing = { ...labels }
   delete missing['475']
-  expect(() => expandReconstruction({ ...input, strokeLabels: missing }, measured)).toThrow(
-    'Every source measurement',
-  )
-  expect(() =>
-    expandReconstruction({ ...input, strokeLabels: { ...labels, 475: '00000' } }, measured),
-  ).toThrow('Every source measurement')
-  expect(() =>
-    expandReconstruction({ ...input, strokeLabels: { ...labels, 475: '000003' } }, measured),
-  ).toThrow()
-  expect(() => expandReconstruction({ ...input, strokeLabels: { ...labels, extra: '0' } }, measured)).toThrow(
-    'Every source measurement',
-  )
+  for (const strokeLabels of [missing, { ...labels, 475: '00000' }, { ...labels, extra: '0' }]) {
+    const deferred = expandReconstruction({ ...input, strokeLabels }, measured)
+    expect(deferred.dispositions?.every((disposition: any) => disposition.decision === 'defer')).toBe(true)
+    expect(deferred.warnings.join(' ')).toContain('Every source measurement')
+  }
+  const ambiguous = expandReconstruction({ ...input, strokeLabels: { ...labels, 475: '000003' } }, measured)
+  expect(ambiguous.dispositions?.filter((disposition: any) => disposition.decision === 'reject')).toHaveLength(480)
+  expect(ambiguous.dispositions?.filter((disposition: any) => disposition.decision === 'defer')).toHaveLength(1)
   expect(expandReconstruction({ ...input, strokeLabels: {} }, []).dispositions).toHaveLength(0)
 })
 test('direct reconstruction uses one coordinated pass for simple and dense plans', () => {
   expect(analysisPasses('full', false, false, true, true)).toEqual([
-    'source-feature-inventory',
     'reconstruct-model',
     'source-architectural-interpretation',
   ])
@@ -175,10 +179,9 @@ test('direct reconstruction uses one coordinated pass for simple and dense plans
     'reconstruct-model',
     'source-architectural-interpretation',
   ])
-  expect(analysisPasses('full', true, false, true, false)[0]).toBe('source-feature-inventory')
-  expect(analysisPasses('full', true, false, true, false)).toHaveLength(18)
+  expect(analysisPasses('full', true, false, true, false)[0]).toBe('reconstruct-model')
+  expect(analysisPasses('full', true, false, true, false)).toHaveLength(14)
   expect(analysisPasses('full', false, true, true, true)).toEqual([
-    'source-feature-inventory',
     'reconstruct-model',
     'source-architectural-interpretation',
     'architecture-completion',

@@ -1,6 +1,18 @@
-import type { ChatCompletionTool, ChatCompletionMessageParam } from 'openai/resources/chat/completions'
-import type { QwenProvider } from '../ai/qwen'
-export type Content = ChatCompletionMessageParam
+import type { ChatCompletionTool } from 'openai/resources/chat/completions'
+export type ContentPart = {
+  text?: string
+  functionCall?: { id?: string; name: string; args?: Record<string, unknown> }
+  functionResponse?: { id?: string; name: string; response: object }
+  inlineData?: { mimeType: string; data: string }
+  thoughtSignature?: string
+}
+export type Content = {
+  role: string
+  parts?: ContentPart[]
+  content?: unknown
+  tool_call_id?: string
+  tool_calls?: unknown
+}
 export type AgentReply = { content: Content; text: string; usage?: Record<string, number | undefined> }
 export interface EditingProvider {
   next(
@@ -10,8 +22,7 @@ export interface EditingProvider {
     signal: AbortSignal,
   ): Promise<AgentReply>
 }
-export const assistantModel = (config: { QWEN_MODEL?: string }) =>
-  config.QWEN_MODEL || 'qwen3.8-max'
+export { assistantModel } from '../../config/ai'
 export const editingInstructions = `You are the Erect3D design assistant. Help edit the existing semantic building, never invent a successful action.
 Work only inside the supplied scope. Selection and level IDs refer to the actual model. Inspect entities and schemas before editing. The initial context already contains inspect_model, targetFloor geometry and the furnitureCatalog schema; reuse these rather than fetching them again. Inspect more collections only when the capped context lacks evidence needed for the change.
 All model coordinates and distances are metres; angles are degrees except architectural systems whose schema documents radians.
@@ -36,4 +47,4 @@ Do not say changes were applied; describe a proposal ready to preview. A failed 
 Describe proposals in conditional language, such as 'would change'. Do not say an element 'has been updated' before Apply.
 Respond plainly and briefly. Do not expose internal entity IDs, enum keys, tool arguments, JSON or private thought processes to the user.`
 
-export type { QwenProvider } from '../ai/qwen'
+export type { GeminiProvider } from '../ai/gemini'

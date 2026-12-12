@@ -13,11 +13,13 @@ export function RoomSurface({
   ceiling,
   select,
   openings = [],
+  elevation = 0,
 }: {
   room: Room
   ceiling?: boolean
   select?: (selection: Selection) => void
   openings?: Point[][]
+  elevation?: number
 }) {
   const { tier } = useGraphicsSettings()
   const shapes = useMemo(() => roomShapes(room, openings), [room, openings])
@@ -29,7 +31,7 @@ export function RoomSurface({
   )
   const position: [number, number, number] = [
     0,
-    ceiling ? room.ceilingHeight || 2.9 : specialFloor ? 0.04 : 0.006,
+    elevation + (ceiling ? room.ceilingHeight || 2.9 : specialFloor ? 0.04 : 0.006),
     0,
   ]
   return (

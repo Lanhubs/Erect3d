@@ -13,6 +13,14 @@ export const articulationProfiles = [
   'arch',
   'cladding',
 ] as const
+// A polygon boundary is a platform for canopy/balcony/veranda and a perimeter
+// run for railing. Other profiles are linear details along their two-point span.
+export const articulationFootprintProfiles = new Set<string>([
+  'canopy',
+  'balcony',
+  'veranda',
+  'railing',
+])
 export const architecturalSurfaces = [
   'render',
   'concrete',

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import { architecturalFeatures } from '../src/contracts/architectural-feature-validation'
 import {
   assertInventoryCoverage,
@@ -47,18 +47,27 @@ test('pre-generation inventory records source features without claiming model co
   expect(request.sourceFeatureInventory?.[0]).toMatchObject({ id: 'room-1', category: 'room' })
 })
 
-test('final interpretation must retain every stable pre-generation inventory ID', () => {
+test('omitted or unassessed inventory features are reported for review without discarding valid geometry', () => {
   const inventory = sourceInventory(),
-    finalFeatures = architecturalFeatures.parse(interpretation())
-  expect(assertInventoryCoverage(inventory, finalFeatures)).toBeUndefined()
-  expect(() =>
-    assertInventoryCoverage(
-      inventory,
-      finalFeatures.filter((feature) => feature.id !== 'deck-1'),
-    ),
-  ).toThrow('AI_SCHEMA_MISMATCH')
-  const unassessed = architecturalFeatures.parse(
-    finalFeatures.map((feature) => ({ ...feature, modelCoverage: 'not-assessed' })),
-  )
-  expect(() => assertInventoryCoverage(inventory, unassessed)).toThrow('AI_SCHEMA_MISMATCH')
+    finalFeatures = architecturalFeatures.parse(interpretation()),
+    log = spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    expect(assertInventoryCoverage(inventory, finalFeatures)).toBeUndefined()
+    expect(() =>
+      assertInventoryCoverage(
+        inventory,
+        finalFeatures.filter((feature) => feature.id !== 'deck-1'),
+      ),
+    ).not.toThrow()
+    expect(log.mock.calls.some((args) => String(args[1]).includes('omitted source inventory features deck-1'))).toBe(
+      true,
+    )
+    const unassessed = architecturalFeatures.parse(
+      finalFeatures.map((feature) => ({ ...feature, modelCoverage: 'not-assessed' })),
+    )
+    expect(() => assertInventoryCoverage(inventory, unassessed)).not.toThrow()
+    expect(log.mock.calls.some((args) => String(args[1]).includes('final model coverage must be assessed'))).toBe(true)
+  } finally {
+    log.mockRestore()
+  }
 })

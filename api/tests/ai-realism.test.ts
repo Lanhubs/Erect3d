@@ -3,7 +3,7 @@ import { compactReconstructionSchema, expandReconstruction } from '../src/module
 import { responseSchema } from '../src/modules/ai/response-schema'
 import { passInstructions } from '../src/modules/ai/passes'
 import { buildingInstructions } from '../src/modules/ai/building-instructions'
-import { promptVersion } from '../src/modules/ai/gemini'
+import { promptVersion } from '../src/modules/ai/qwen-prompts'
 const drawing = {
   buildingType: 'house',
   footprint: [
@@ -119,5 +119,5 @@ test('the instructions ask for a buildable building, and every inference is labe
     expect(grammar).toContain(rule)
   expect(passInstructions['global-understanding']).toContain('understanding.roofIntent')
   expect(passInstructions['architecture-completion']).toContain('understanding.roofIntent')
-  expect(promptVersion).toBe(47)
+  expect(promptVersion).toBe(2)
 })

@@ -7,12 +7,17 @@ export function CeilingSurface({
   room,
   openings,
   height,
+  elevation = 0,
 }: {
   room: Room
   openings: Point[][]
   height: number
+  elevation?: number
 }) {
-  const geometry = useMemo(() => ceilingGeometry(room, openings, height), [room.polygon, openings, height])
+  const geometry = useMemo(
+    () => ceilingGeometry(room, openings, height + elevation),
+    [room.polygon, openings, height, elevation],
+  )
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh geometry={geometry} receiveShadow castShadow>

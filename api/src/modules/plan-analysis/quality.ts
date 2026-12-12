@@ -7,6 +7,8 @@ import { fixtureCoverage } from './fixture-coverage'
 import { labelCoverage } from './label-coverage'
 import { spaceCoverage } from './space-coverage'
 import { vectorConflictIssues } from './vector-reading'
+import { polygonOverlapDepth } from '../../../../client/src/furniture/validation'
+import { wallLength } from '../../../../client/src/geometry/math'
 export type ModelQuality = {
   status: 'ready' | 'needs-review' | 'blocked'
   issues: {
@@ -89,7 +91,39 @@ export function modelQuality(
       'NO_ROOMS',
       'The wall network has no enclosed spaces. Review joins or room polygons before accepting.',
     )
-  if (level) issues.push(...spaceCoverage(level, dimensions))
+  if (level) {
+    if (!level.walls.length && proposal.candidates.some((candidate) => candidate.kind === 'wall'))
+      issues.push({
+        code: 'NO_WALLS',
+        severity: 'error',
+        message: 'The compiled floor has no walls although wall candidates were selected.',
+      })
+    const seen = new Map<string, string>()
+    for (const wall of level.walls) {
+      const endpoints = [
+        `${wall.start.x.toFixed(3)}:${wall.start.z.toFixed(3)}`,
+        `${wall.end.x.toFixed(3)}:${wall.end.z.toFixed(3)}`,
+      ].sort()
+      const key = `${endpoints.join('|')}|${wall.thickness.toFixed(3)}|${wallLength(wall).toFixed(3)}`
+      if (seen.has(key))
+        issues.push({
+          code: 'DUPLICATE_WALL',
+          severity: 'error',
+          candidateId: wall.id,
+          message: `Wall ${wall.id} duplicates ${seen.get(key)} at the same span and thickness.`,
+        })
+      else seen.set(key, wall.id)
+    }
+    for (let i = 0; i < level.rooms.length; i++)
+      for (let j = i + 1; j < level.rooms.length; j++)
+        if (polygonOverlapDepth(level.rooms[i].polygon, level.rooms[j].polygon) > 0.05)
+          add(
+            'ROOM_OVERLAP',
+            `Rooms ${level.rooms[i].id} and ${level.rooms[j].id} overlap and may produce duplicate floor finishes.`,
+            level.rooms[j].id,
+          )
+    issues.push(...spaceCoverage(level, dimensions))
+  }
   if (project && levelId)
     issues.push(...sourceCoverage(proposal, project, levelId, manualScale ? undefined : dimensions))
   if (project && levelId) issues.push(...openingCoverage(proposal, project, levelId, dimensions))
@@ -105,6 +139,20 @@ export function modelQuality(
       .slice(0, 100),
   }
 }
+export function withQualityIssues(quality: ModelQuality, additional: ModelQuality['issues']): ModelQuality {
+  const issues = [...additional, ...quality.issues]
+    .toSorted((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'))
+    .slice(0, 100)
+  return {
+    status: issues.some((issue) => issue.severity === 'error')
+      ? 'blocked'
+      : issues.length
+        ? 'needs-review'
+        : 'ready',
+    issues,
+  }
+}
+
 export const buildableCandidates = (candidates: Candidate[]) =>
   candidates.filter(
     (item) =>

@@ -17,25 +17,33 @@ import { buildMessages } from './qwen-messages'
 import { handleNext } from './qwen-edit'
 import { handleNarrate } from './qwen-guide'
 export { promptVersion } from './qwen-prompts'
-export const assistantModel = (config: { QWEN_MODEL?: string }) =>
-  config.QWEN_MODEL || 'qwen3.8-max'
+export { assistantModel } from '../../config/ai'
 
 const config = readConfig()
 
 export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, GuideProvider {
   private client: OpenAI
+  private readonly kimi: boolean
   constructor(key?: string, baseURLOrTransport?: string | ((...args: any[]) => Promise<Response>)) {
     const customFetch =
       typeof baseURLOrTransport === 'function' ? baseURLOrTransport : qwenFetch
+    // Kimi is used only when the deployment selects it explicitly or a caller
+    // targets a Kimi transport. A Moonshot key alone must not switch providers.
+    this.kimi =
+      (typeof baseURLOrTransport === 'string' && /moonshot|nvidia/i.test(baseURLOrTransport)) ||
+      (!key && !baseURLOrTransport && config.AI_PROVIDER === 'kimi')
     const baseURL =
       typeof baseURLOrTransport === 'string' && baseURLOrTransport
         ? baseURLOrTransport
-        : config.DASHSCOPE_BASE_URL
+        : this.kimi
+          ? config.KIMI_BASE_URL
+          : config.DASHSCOPE_BASE_URL
     this.client = new OpenAI({
-      apiKey: key || config.DASHSCOPE_API_KEY,
+      apiKey: key || (this.kimi ? config.MOONSHOT_API_KEY : config.DASHSCOPE_API_KEY),
       baseURL,
       fetch: customFetch as any,
-      timeout: 1800000, // 30 minutes for Qwen thinking mode on complex plans
+      timeout: 1800000,
+      maxRetries: 0, // Retries are explicit and bounded by each provider workflow.
     })
   }
 
@@ -77,30 +85,38 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
       for (let attempt = 0; attempt < 2; attempt++) {
         const startedAt = Date.now()
         try {
-          const response = await this.client.chat.completions.create(
-            {
-              model: input.model,
-              messages,
-              response_format: {
-                type: 'json_schema',
-                json_schema: { name: 'plan_intelligence', schema },
-              } as any,
-              temperature: 0,
-              max_tokens: 32768,
-              stream: true,
-              ...(input.enable_thinking !== undefined ? { enable_thinking: input.enable_thinking } : {}),
+          const request = {
+            model: input.model,
+            messages,
+            response_format: {
+              type: 'json_schema',
+              json_schema: { name: 'plan_intelligence', schema },
             },
-            { signal },
-          )
+            temperature: 0,
+            stream: false,
+            ...(this.kimi
+              ? {
+                  max_completion_tokens: 32768,
+                  reasoning_effort: config.KIMI_REASONING_EFFORT,
+                  stream_options: { include_usage: true },
+                }
+              : {
+                  max_tokens: 32768,
+                  enable_thinking: input.enable_thinking ?? false,
+                  vl_high_resolution_images: true,
+                }),
+          } as any
+          const response = (await this.client.chat.completions.create(request, {
+            signal,
+          })) as any
 
-          let text = ''
-          let usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined
-          for await (const chunk of response) {
-            const delta = chunk.choices?.[0]?.delta?.content
-            if (delta) text += delta
-            if (chunk.usage) usage = chunk.usage
-          }
+          const choice = response.choices?.[0]
+          const text = choice?.message?.content || ''
+          const usage = response.usage
+          const finishReason = choice?.finish_reason
           rawResponse = text
+          if (finishReason === 'length')
+            throw new ProviderFailure('AI_RESPONSE_LIMIT', false)
           console.log('[qwen] RAW RESPONSE', pass, text)
           if (!text) throw new ProviderFailure('AI_REFUSED', false)
 
@@ -139,8 +155,11 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
               systems,
               inventory: input.sourceFeatureInventory as Array<Record<string, any>> | undefined,
             })
-          } catch {
-            throw new ProviderFailure('AI_INVALID_JSON', false)
+          } catch (error) {
+            if (error instanceof SyntaxError) throw new ProviderFailure('AI_INVALID_JSON', false)
+            throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, [
+              error instanceof Error ? error.message.slice(0, 500) : 'Response normalization failed',
+            ])
           }
 
           if (direct) {
@@ -156,8 +175,8 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
                 pass,
                 schemaIssues: schemaIssues.slice(0, 10),
               })
-              // expandReconstruction never throws AI_SCHEMA_MISMATCH — it returns a degraded
-              // reviewable result. Continue with whatever value we have.
+              // Keep whatever value we already have. validatedPlanResult salvages
+              // valid entities and returns a reviewable degraded proposal.
             }
           }
 
@@ -202,7 +221,7 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
           const err = error as any
           const classified = classifyFailure(error)
           const rawMsg = error instanceof Error ? error.message : String(error)
-          const errBody = err.response?.data || err.response?.body || err.body || 'no response body'
+          const errBody = err.error ?? rawResponse ?? err.message ?? 'no response body'
           console.log('[qwen] ERROR', classified.code, rawMsg, 'rawResponse:', errBody)
           if (classified.code === 'AI_REQUEST_REJECTED' || classified.code === 'AI_SCHEMA_REJECTED') {
             console.log('[qwen.provider] request rejected', classified.code, rawMsg)
@@ -224,14 +243,14 @@ export class QwenProvider implements PlanIntelligenceProvider, EditingProvider, 
       throw new ProviderFailure('AI_REFUSED', false)
     } catch (error) {
       const err = error as any
-      const errBody = err.response?.data || err.response?.body || err.body || 'no response body'
+      const errBody = err.error ?? rawResponse ?? (error instanceof Error ? error.message : 'no response body')
       console.log('[qwen] OUTER ERROR', error instanceof Error ? error.message : String(error), 'rawResponse:', errBody)
       throw classifyFailure(error)
     }
   }
 
   async next(model: string, history: Content[], tools: any[], signal: AbortSignal): Promise<AgentReply> {
-    return handleNext(this.client, model, history, tools, signal)
+    return handleNext(this.client, model, history, tools, signal, this.kimi)
   }
 
   async narrate(model: string, payload: any, signal: AbortSignal): Promise<GuideReply> {

@@ -45,11 +45,13 @@ test('Qwen Max uses supported generation settings and preserves signed function 
     editingTools,
     AbortSignal.timeout(1000),
   )
-  expect(requests[0].temperature).toBeUndefined()
+  expect(requests[0].temperature).toBe(0)
   expect(requests[0].max_tokens).toBe(32768)
-  expect(requests[0].extra_body.enable_thinking).toBe(true)
-  expect(requests[1].messages[1].tool_calls[0].id).toBe('call-1')
-  expect(requests[1].messages[2].tool_call_id).toBe('call-1')
+  expect(requests[0].enable_thinking).toBe(false)
+  expect(requests[0].stream).toBe(false)
+  expect(requests[0].tool_choice).toBe('auto')
+  expect(requests[1].messages[2].tool_calls[0].id).toBe('call-1')
+  expect(requests[1].messages[3].tool_call_id).toBe('call-1')
   expect(first.usage?.totalTokens).toBe(12)
   expect(assistantModel({})).toBe('qwen3.8-max')
   expect(assistantModel({ QWEN_MODEL: 'qwen3.8-max' })).toBe('qwen3.8-max')
@@ -63,7 +65,7 @@ test('explicit older model retains its supported settings', async () => {
   await provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000))
   expect(body.temperature).toBe(0)
   expect(body.max_tokens).toBe(32768)
-  expect(body.extra_body.enable_thinking).toBe(true)
+  expect(body.enable_thinking).toBe(false)
 })
 test('provider diagnostics classify errors without returning credentials, prompts or private data', async () => {
   for (const [status, code] of [
@@ -73,7 +75,7 @@ test('provider diagnostics classify errors without returning credentials, prompt
     [429, 'AI_QUOTA'],
     [503, 'AI_UPSTREAM'],
   ] as const) {
-    const provider = new QwenEditingProvider('private-key', (async () =>
+    const provider = new QwenProvider('private-key', (async () =>
       Response.json(
         {
           error: { code: status, message: 'private-key private-prompt private-document', status: 'FAILED' },
@@ -97,7 +99,7 @@ test('empty and truncated responses cannot become completed proposals', async ()
     [{ choices: [] }, 'AI_RESPONSE_EMPTY'],
     [{ choices: [{ finish_reason: 'length', message: { content: 'Partial' } }] }, 'AI_RESPONSE_LIMIT'],
   ] as const) {
-    const provider = new QwenEditingProvider('fake-test-key', (async () =>
+    const provider = new QwenProvider('fake-test-key', (async () =>
       Response.json(response)) as Transport)
     await expect(
       provider.next('qwen3.8-max', history, editingTools, AbortSignal.timeout(1000)),

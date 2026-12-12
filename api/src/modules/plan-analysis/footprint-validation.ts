@@ -98,6 +98,7 @@ export function validateFootprint(
     if (
       !footprint.length ||
       candidate.kind === 'void' ||
+      candidate.kind === 'unknown' ||
       candidate.kind === 'architectural-boundary' ||
       (candidate.kind === 'stair' && !candidate.targetLevelId)
     )
@@ -119,7 +120,9 @@ export function validateFootprint(
       )
         continue
     }
-    const tolerance = Math.max(2, (candidate.thickness || 0.004) * width)
+    // Allow a small measurement-error buffer so envelope walls that end a few
+    // pixels past the traced footprint are not rejected as site-margin junk.
+    const tolerance = Math.max(2, (candidate.thickness || 0.004) * width) + 4
     const checked = [...points]
     if (candidate.kind === 'wall' && !candidate.curve)
       checked.push(

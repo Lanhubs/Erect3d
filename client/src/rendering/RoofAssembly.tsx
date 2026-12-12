@@ -189,6 +189,7 @@ export function RoofAssembly({
   closureRings,
   infill = true,
   drainage = true,
+  downpipes = false,
   downpipeBottom = 0,
   issueId = 'roof',
   openClosure = false,
@@ -201,6 +202,7 @@ export function RoofAssembly({
   closureRings?: Point[][]
   infill?: boolean
   drainage?: boolean
+  downpipes?: boolean
   downpipeBottom?: number
   issueId?: string
   openClosure?: boolean
@@ -275,6 +277,7 @@ export function RoofAssembly({
         fasciaThickness={fasciaThickness}
         bottom={downpipeBottom}
         enabled={drainage && !['hidden', 'terrace', 'arena-vault'].includes(roof.shape)}
+        downpipes={downpipes}
       />
       {[...layout.ridge, ...(layout.hips ?? [])].map(([a, b], i) => (
         <Edge key={`ridge-${i}`} a={a} b={b} radius={0.035} color={roof.color} />

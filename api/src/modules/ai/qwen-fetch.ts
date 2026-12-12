@@ -154,8 +154,8 @@ export function createQwenFetch(
           typeof body.model === 'string' &&
           body.model.includes('qwen')
         ) {
-          // enable_thinking is caller-controlled via IntelligenceInput.enable_thinking.
-          // Do not override here; pass through exactly what the caller set.
+          // Thinking defaults off for latency; an explicit caller choice is preserved.
+          body.enable_thinking ??= false
           nextInit.body = JSON.stringify(body)
           const headers = new Headers(nextInit.headers)
           headers.delete('content-length')
@@ -193,8 +193,14 @@ export function createQwenFetch(
       try {
         if (baseFetcher === globalThis.fetch && targetUrl.protocol === 'https:') {
           try {
-            return await nodeHttpsFetch(targetUrl, nextInit)
-          } catch (httpsError) {
+            const response = await nodeHttpsFetch(targetUrl, nextInit)
+            if (!response.ok) {
+              const cloned = response.clone()
+              const text = await cloned.text().catch(() => 'unable to read response body')
+              console.log('[qwen-fetch] error response', response.status, response.statusText, targetUrl.toString(), text.slice(0, 2000))
+            }
+            return response
+          } catch {
             // Fall back to global fetch when custom HTTPS/DNS fails (Windows DNS timeouts)
           }
         }

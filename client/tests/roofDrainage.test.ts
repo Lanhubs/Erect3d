@@ -9,6 +9,9 @@ import {
   roofDownpipes,
 } from '../src/geometry/roofDrainage'
 import { gutterGeometry } from '../src/geometry/gutterGeometry'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { RoofDrainage } from '../src/rendering/RoofDrainage'
 
 const bounds = { minX: 0, maxX: 12, minZ: 0, maxZ: 8, top: 2.9 },
   supports = [
@@ -71,4 +74,20 @@ test('raked barge edges and tiny fragments do not receive downpipes', () => {
     [0.5, 3, 0],
   ]
   expect(roofDownpipes([short], supports, 0.18)).toEqual([])
+})
+
+test('downpipes are hidden by default so roofs do not grow vertical pipework', () => {
+  const layout = roofLayout(bounds, defaultRoof),
+    props = { eaves: layout.eaves, supports, fasciaDepth: 0.18, bottom: 0, enabled: true }
+  expect(roofDownpipes(layout.eaves, supports, 0.18).length).toBeGreaterThan(0)
+  const error = console.error
+  console.error = () => {}
+  try {
+    const without = renderToString(createElement(RoofDrainage, props)),
+      withPipes = renderToString(createElement(RoofDrainage, { ...props, downpipes: true })),
+      count = (html: string) => (html.match(/<mesh/g) || []).length
+    expect(count(withPipes)).toBeGreaterThan(count(without))
+  } finally {
+    console.error = error
+  }
 })

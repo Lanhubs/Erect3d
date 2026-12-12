@@ -51,9 +51,9 @@ test('unconfirmed hatch-like stair and column symbols remain evidence and cannot
     'stair',
     'unknown',
   ])
-  expect(() => expandReconstruction({ ...compact, detailRefs: ['invented_symbol'] }, [symbol])).toThrow(
-    'Unknown structural symbol',
-  )
+  const unresolved = expandReconstruction({ ...compact, detailRefs: ['invented_symbol'] }, [symbol])
+  expect(unresolved.candidates).toHaveLength(0)
+  expect(unresolved.warnings.join(' ')).toContain('Unknown structural symbol reference')
 })
 test('posts touching a real owned deck edge are allowed while unrelated site columns and outdoor furniture are rejected', () => {
   const platform = [

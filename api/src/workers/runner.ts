@@ -32,10 +32,10 @@ export class Worker {
     private metrics?: Metrics,
     private editingProvider?: EditingProvider,
     private guideProvider?: GuideProvider,
-  ) {}
+  ) { }
   async runOnce(requestedId?: string) {
     if (this.stopping) return false
-    if (!requestedId && Date.now() - this.lastMaintenance > 3600000) {
+    if (!requestedId && Date.now() - this.lastMaintenance > 360000) {
       await maintenance(this.db)
       this.lastMaintenance = Date.now()
     }

@@ -10,6 +10,7 @@ import { WorkspaceDock } from './WorkspaceDock'
 import { useReconstruction } from './reconstructionState'
 import { reconstructionContext, sameReconstructionSource } from './reconstructionContext'
 import { api } from './api'
+import { analysisStatus } from './analysisStatus'
 import { useAssistant } from './useAssistant'
 import { AssistantDialog, AssistantPreviewBar } from './AssistantDialog'
 export function CloudWorkspace({
@@ -56,7 +57,10 @@ export function CloudWorkspace({
     context = project ? reconstructionContext(project, activeId) : undefined
   const reconstructRequest = sameReconstructionSource(context, request) ? request.token : 0
   const reconstruction = useReconstruction((state) => state.current),
-    reconstructing = sameReconstructionSource(reconstruction, context) && reconstruction?.status === 'pending'
+    reconstructing = sameReconstructionSource(reconstruction, context) && reconstruction?.status === 'pending',
+    reconstructionStatus = reconstructing
+      ? analysisStatus(reconstruction)
+      : undefined
   useEffect(() => {
     if (!context || !reconstruction || sameReconstructionSource(reconstruction, context)) return
     const floor = project?.buildings
@@ -127,6 +131,7 @@ export function CloudWorkspace({
           void back()
         }}
         reconstructing={reconstructing}
+        reconstructionStatus={reconstructionStatus}
         collaborate={() => {
           setToolsTab('people')
           setTools(true)

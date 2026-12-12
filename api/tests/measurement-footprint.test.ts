@@ -86,6 +86,43 @@ test('explicit interpreted walls outside the footprint still block reconstructio
   ).toThrow('margins must stay empty')
 })
 
+test('uninterpreted measurements outside the footprint stay reviewable instead of blocking preview', () => {
+  const unknown: Candidate = {
+    ...raw,
+    id: 'cv_unknown_margin',
+    kind: 'unknown',
+    points: [
+      { x: 0.95, y: 0.3 },
+      { x: 0.95, y: 0.8 },
+    ],
+  }
+  expect(() =>
+    validateFootprint(source, [unknown], dimensions.width, dimensions.height),
+  ).not.toThrow()
+})
+
+test('an envelope wall ending within the measurement tolerance is not rejected as site-margin junk', () => {
+  const wall: Candidate = {
+    ...raw,
+    id: 'cv_wall_envelope',
+    kind: 'wall',
+    points: [
+      { x: 0.1, y: 0.3 },
+      { x: 0.806, y: 0.3 },
+    ],
+  }
+  // 6px past the east edge at 1000px wide; tolerance is 4px thick + 4px buffer.
+  expect(() => validateFootprint(source, [wall], 1000, 1000)).not.toThrow()
+  expect(() =>
+    validateFootprint(
+      source,
+      [{ ...wall, points: [{ x: 0.1, y: 0.3 }, { x: 0.95, y: 0.3 }] }],
+      1000,
+      1000,
+    ),
+  ).toThrow('margins must stay empty')
+})
+
 test('a corrected explicit candidate overrides its raw measurement and missing/invalid envelopes cannot suppress evidence', () => {
   const fixed = { ...raw, points: raw.points.map((point) => ({ ...point, x: 0.8 })) },
     proposal = { ...source, candidates: [fixed] }

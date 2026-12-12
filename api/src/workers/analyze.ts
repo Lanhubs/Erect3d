@@ -19,11 +19,11 @@ import { prepareAiImage } from './ai-image'
 import { sourceDocument, sourceDetails } from './source-document'
 import { reconstructionScale } from '../modules/plan-analysis/reconstruction-scale'
 import { modelQuality } from '../modules/plan-analysis/quality'
-import { validatedReconstruction, inspectReconstruction } from './validated-reconstruction'
+import { validatedReconstruction, inspectReconstruction, type ReconstructionFidelity } from './validated-reconstruction'
 import { loadDocument } from '../modules/projects/documents'
 import { classifiedMeasurements } from './source-measurements'
 import { sourceEnvelope } from './source-envelope'
-import { alignOpeningHosts } from './opening-hosts'
+import { alignOpeningHosts, normalizeSourceOpenings } from './opening-hosts'
 import { guardMeasurementAudit } from './measurement-audit'
 import { analysisProgress } from './analysis-progress'
 import { retainDetailWarning } from '../modules/plan-analysis/detail-regression'
@@ -32,6 +32,8 @@ import { withPlanContext, readPlanEvidence } from './plan-evidence'
 import { reconstructionPlacement } from '../modules/plan-analysis/floor-placement'
 import { buildFinalFeatureInventory, clearsPassCandidates, sourceAuditContext } from './feature-audit'
 import { buildFinalProposal } from './final-proposal'
+import { canRetainCompletedStructure, isOptionalAnalysisPass } from './pass-failure'
+import { fastPlanModel } from '../config/ai'
 export async function analyze(
   db: Database,
   config: Config,
@@ -81,10 +83,11 @@ export async function analyze(
     await db`UPDATE analyses SET options=${{ ...input.options, complex }}::jsonb WHERE id=${job.id}`
   const document = backend ? await sourceDocument(db, requireStore(store), job.project_id, input) : undefined
   const details = backend
-    ? await sourceDetails(bytes, asset.metadata.width, asset.metadata.height, complex, input.options.region)
+    ? await sourceDetails(bytes, asset.metadata.width, asset.metadata.height, complex, input.options.region, measurements?.candidates)
     : undefined
   const proposals: Intelligence[] = []
   let auditBaseline: Intelligence | undefined
+  let reconstructionFailure: ProviderFailure | undefined
   let auditPrepared = false
   const current = backend && rebuilding ? await loadDocument(db, job.project_id) : undefined
   provider = withPlanContext(provider, current?.document, input.levelId, measurements)
@@ -113,6 +116,13 @@ export async function analyze(
         },
       )
       base = alignOpeningHosts(await sourceEnvelope(base, bytes), asset.metadata.width, asset.metadata.height)
+      base = await normalizeSourceOpenings(
+        base,
+        bytes,
+        asset.metadata.width,
+        asset.metadata.height,
+        scale.calibration.metresPerPixel,
+      )
       const checked = await validatedReconstruction(
         db,
         config,
@@ -178,7 +188,9 @@ export async function analyze(
       'fixtures',
       'furniture-fixtures',
     ]
-    const model = fastPasses.some((fp) => pass.startsWith(fp)) ? config.QWEN_MODEL : analysis.model
+    const model = fastPasses.some((fp) => pass.startsWith(fp))
+      ? fastPlanModel(config)
+      : analysis.model
     await analysisProgress(db, job, pass, stages, proposals.map((_, index) => stages[index]).filter(Boolean))
     const callId = await db.begin(async (tx) => {
       await assertLease(tx, job)
@@ -186,7 +198,12 @@ export async function analyze(
         await tx`INSERT INTO ai_calls(analysis_id,actor_id,model,pass) VALUES (${job.id},${job.actor_id},${model},${pass}) RETURNING id`
       return call.id
     })
-    const timeout = AbortSignal.any([signal, AbortSignal.timeout(config.AI_TIMEOUT_MS)])
+    const timeout = AbortSignal.any([
+      signal,
+      AbortSignal.timeout(
+        isOptionalAnalysisPass(pass) ? Math.min(config.AI_TIMEOUT_MS, 180000) : config.AI_TIMEOUT_MS,
+      ),
+    ])
     const detail = pass.startsWith('detail-') ? details?.[Number(pass.split('-')[1]) - 1] : undefined
     let response: IntelligenceResult, proposal: Intelligence
     console.log('[qwen] interpret START', pass)
@@ -231,8 +248,14 @@ export async function analyze(
           // Qwen3 thinking mode stalls the compatible-mode endpoint stream.
           // Disable thinking on every pass so responses complete reliably.
           enable_thinking: false,
-          // Only send detail crops for explicit detail passes; reconstruct-model uses the full-plan image + measurements
-          details: detail ? details : undefined,
+          // Direct reconstruction needs native detail evidence as well as the
+          // overview and measurements, especially for dense residential plans.
+          details:
+            direct && ['reconstruct-model', 'source-feature-inventory'].includes(pass)
+              ? details
+              : detail
+                ? details
+                : undefined,
         },
         timeout,
       )
@@ -253,6 +276,8 @@ export async function analyze(
       // Never throw on AI_SCHEMA_MISMATCH - store a degraded proposal so the user
       // can preview and correct on reload instead of burning tokens on retries.
       if (failure.code === 'AI_SCHEMA_MISMATCH' && !signal.aborted) {
+        if (pass === 'reconstruct-model')
+          reconstructionFailure = new ProviderFailure('AI_SCHEMA_MISMATCH', false)
         proposal = {
           coordinatesVersion: 1,
           coordinateSystem: 'normalized-image-top-left',
@@ -261,8 +286,8 @@ export async function analyze(
             'AI reconstruction returned a schema mismatch. The floor plan image is preserved - review and add walls manually, or retry reconstruction.',
           ],
         }
-        response = { proposal, usage: {} }
-      } else if (!auditing || signal.aborted) {
+        response = { proposal, usage: { degraded: 1 } }
+      } else if (!canRetainCompletedStructure(pass, signal)) {
         throw error
       } else {
         proposal = {
@@ -270,10 +295,12 @@ export async function analyze(
           coordinateSystem: 'normalized-image-top-left',
           candidates: [],
           warnings: [
-            'Fine measurements remain unclassified because the additional source audit was unavailable. The completed structure is retained.',
+            auditing
+              ? 'Fine measurements remain unclassified because the additional source audit was unavailable. The completed structure is retained.'
+              : `The optional architectural review was unavailable (${failure.code}). The completed structure is retained for preview.`,
           ],
         }
-        response = { proposal }
+        response = { proposal, usage: { degraded: 1 } }
       }
     }
     await db.begin(async (tx) => {
@@ -293,14 +320,20 @@ export async function analyze(
     backend,
     rebuilding,
     asset,
+    provider,
+    model: analysis.model,
     measurements,
     metresPerPixel: effective.calibration.metresPerPixel,
     auditBaseline,
     bytes,
+    prepared,
   })
-  if (backend && rebuilding && !proposal.candidates.some((item) => item.kind === 'wall'))
+  if (backend && rebuilding && !proposal.candidates.some((item) => item.kind === 'wall')) {
+    if (reconstructionFailure) throw reconstructionFailure
     throw new ProviderFailure('AI_NO_STRUCTURE', false)
+  }
   let quality = modelQuality(proposal, undefined, undefined, input.calibration.method === 'manual')
+  let fidelity: ReconstructionFidelity | undefined
   if (backend && rebuilding && current) {
     await analysisProgress(db, job, 'model-validation', stages, stages)
     if (
@@ -344,9 +377,12 @@ export async function analyze(
     console.log('[qwen] validatedReconstruction OK', validated.proposal.candidates?.length)
     proposal = validated.proposal
     quality = validated.quality
+    fidelity = validated.fidelity
   }
-  if (backend && rebuilding && !proposal.candidates.some((item) => item.kind === 'wall'))
+  if (backend && rebuilding && !proposal.candidates.some((item) => item.kind === 'wall')) {
+    if (reconstructionFailure) throw reconstructionFailure
     throw new ProviderFailure('AI_NO_STRUCTURE', false)
+  }
   if (current && rebuilding)
     quality = retainDetailWarning(current.document, input, proposal, quality, measurements?.report)
   const inventory = buildFinalFeatureInventory({
@@ -363,13 +399,27 @@ export async function analyze(
   })
   const models = await db`SELECT DISTINCT model FROM ai_calls WHERE analysis_id=${job.id} ORDER BY model`,
     reused =
-      await db`SELECT pass,usage->>'reusedFromAnalysisId' AS "analysisId" FROM analysis_passes WHERE analysis_id=${job.id} AND usage ? 'reusedFromAnalysisId' ORDER BY pass`
+      await db`SELECT pass,usage->>'reusedFromAnalysisId' AS "analysisId" FROM analysis_passes WHERE analysis_id=${job.id} AND usage ? 'reusedFromAnalysisId' ORDER BY pass`,
+    [tokenUsage] = await db`SELECT
+      COALESCE(SUM(NULLIF(usage->>'promptTokens','')::int),0)::int AS "promptTokens",
+      COALESCE(SUM(NULLIF(usage->>'outputTokens','')::int),0)::int AS "outputTokens",
+      COALESCE(SUM(NULLIF(usage->>'totalTokens','')::int),0)::int AS "totalTokens"
+      FROM ai_calls WHERE analysis_id=${job.id}`
+  if (fidelity)
+    fidelity.usage = {
+      promptTokens: tokenUsage?.promptTokens || 0,
+      outputTokens: tokenUsage?.outputTokens || 0,
+      totalTokens: tokenUsage?.totalTokens || 0,
+      elapsedMs: undefined,
+      estimatedCost: undefined,
+    }
   const sourceFeatureInventory = proposals.find((item) => item.sourceFeatureInventory)?.sourceFeatureInventory
   const result = {
     proposal,
     quality,
     ...(sourceFeatureInventory ? { sourceFeatureInventory } : {}),
     ...(inventory ? { featureInventory: inventory } : {}),
+    ...(fidelity ? { fidelity } : {}),
     calibration: (current
       ? reconstructionPlacement(current.document, input, proposal, asset.metadata).input
       : reconstructionScale(input, proposal, asset.metadata.width, asset.metadata.height)

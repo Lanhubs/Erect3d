@@ -3,6 +3,7 @@ import { ShapeUtils } from 'three'
 import { fixtureProject } from '../src/domain/fixture'
 import {
   blankLevel,
+  connectAdjacentLevels,
   duplicateLevel,
   normalizeProject,
   refreshAutoSlabs,
@@ -212,6 +213,7 @@ test('new stairs find a clear route and fit an opening inside the upper slab', (
 
 test('adding a storey connects adjacent levels with a stair when a route fits', () => {
   const project = normalizeProject(twoStoreyHouse())
+  connectAdjacentLevels(project)
   const [ground, upper] = project.buildings[0].levels
   expect(ground.stairs).toHaveLength(1)
   expect(ground.stairs![0].toLevelId).toBe(upper.id)

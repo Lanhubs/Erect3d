@@ -16,6 +16,7 @@ const coverageCodes = [
   'SCALE_REFERENCE_INTERIOR',
   'EXTERIOR_ROOM_OPENINGS_UNCHECKED',
   'ROOM_FIXTURES_UNCHECKED',
+  'CONVERSION_WARNING',
 ]
 /**
  * A conflict with the geometry the drawing stated is corrected with a sparse repair. It is kept out
@@ -99,6 +100,11 @@ export function repairContext(
       ...(coverage && relevant.some((issue) => issue.code === 'ROOM_FIXTURES_UNCHECKED')
         ? [
             'Return every clearly depicted missing sofa, armchair, table, chair, cabinet, sink, toilet, shower or bath in the named rooms as furniture candidates. Use source footprint corners, furnitureRotation, and type-specific heights. This is source interpretation, not automatic furnishing: do not fill genuinely empty space or invent a furniture package.',
+          ]
+        : []),
+      ...(coverage && relevant.some((issue) => issue.code === 'CONVERSION_WARNING')
+        ? [
+            'Every skipped door/window has a source mark that the conversion could not host. For each named candidate: re-anchor its two points onto the actual gap along an existing retained wallId (project perpendicular swing leaves back onto the wall; do not invent a host across open space). If a source gap has no opening at all, add the missing door/window with two points along its host wall. Do not keep openings whose host was rejected or whose points are not on a real wall — demote them to unknown evidence instead.',
           ]
         : []),
       ...(coverage

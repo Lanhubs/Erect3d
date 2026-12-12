@@ -1,6 +1,6 @@
 import { OpenAI } from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
-import type { EditingProvider, AgentReply, Content } from '../assistant/provider'
+import type { AgentReply, Content } from '../assistant/provider'
 import { ProviderFailure, classifyFailure } from './provider'
 
 export const editingInstructions = `You are the Erect3D design assistant. Help edit the existing semantic building, never invent a successful action.
@@ -115,6 +115,7 @@ export async function handleNext(
   history: Content[],
   tools: any[],
   signal: AbortSignal,
+  kimi = false,
 ): Promise<AgentReply> {
   const body = {
     model,
@@ -122,9 +123,11 @@ export async function handleNext(
     tools: tools.map((t) =>
       t?.type === 'function' && t?.function ? t : { type: 'function', function: t },
     ),
-    tool_choice: 'required',
+    tool_choice: 'auto',
     temperature: 0,
     max_tokens: 32768,
+    stream: false,
+    ...(kimi ? {} : { enable_thinking: false }),
   }
 
   try {
@@ -166,7 +169,13 @@ export async function handleNext(
       },
     } as AgentReply
   } catch (error) {
-    console.log('[qwen] EDIT ERROR', model, error instanceof Error ? error.message : String(error))
+    const err = error as any
+    console.log('[qwen] EDIT ERROR', model, {
+      status: err.status,
+      message: err.message,
+      error: err.error,
+      code: err.code,
+    })
     throw classifyFailure(error)
   }
 }

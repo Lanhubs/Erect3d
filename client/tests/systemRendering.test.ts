@@ -70,6 +70,7 @@ test('a source-bound facade preserves the actual door opening and core walls ret
     level = project.buildings[0].levels[0],
     wall = level.walls[0]
   level.doors = [{ id: 'entry', wallId: wall.id, offset: 1, width: 1, height: 2.1, hinge: 'left' }]
+  level.windows = []
   const facade = createSystem('curtain-wall', level)
   if (facade.kind !== 'curtain-wall') throw new Error('Fixture')
   facade.path = [wall.start, wall.end]

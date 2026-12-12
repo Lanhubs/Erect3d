@@ -1,6 +1,5 @@
 {
   "src/modules/ai/compact-reconstruction.ts": 288,
-  "src/modules/ai/gemini.ts": 236,
   "src/modules/assistant/edits.ts": 229,
   "src/modules/assistant/run.ts": 239,
   "src/modules/plan-analysis/architectural-systems.ts": 219,

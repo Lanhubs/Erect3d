@@ -3,6 +3,21 @@ import type { FeatureInventoryEntry, FeatureReview } from '../../../api/src/cont
 import type { ArchitecturalFeature } from '../../../api/src/contracts/architectural-feature'
 import { buildableCandidates } from '../../../api/src/modules/plan-analysis/quality'
 import type { Project } from '../domain/types'
+export type AnalysisFidelity = {
+  sourceWallCandidates: number
+  compiledWallSegments: number
+  matchedWallCandidates: number
+  missingWallIds: string[]
+  unmatchedCompiledWalls: number
+  duplicateWallCandidates: number
+  wallCandidateRecall: number
+  wallSegmentPrecision: number
+  roomOverlapCount: number
+  openingHostIssues: string[]
+  roomCount: number
+  slabCount: number
+  furnitureCount: number
+}
 export type Analysis = {
   status: string
   job_status: string
@@ -14,6 +29,7 @@ export type Analysis = {
     featureInventory?: FeatureInventoryEntry[]
     sourceFeatureInventory?: ArchitecturalFeature[]
     quality?: { status: string; issues: { code: string; message: string; severity: string }[] }
+    fidelity?: AnalysisFidelity
   }
 }
 export type Acceptance = {

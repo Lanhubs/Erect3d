@@ -4,6 +4,7 @@ import { checkCandidate, type ImageScale } from './candidateChecks'
 import { sameWallBand, mergeWallBand } from './wall-band'
 import { mergeLabelEvidence } from './label-evidence'
 import { vectorAmbiguities, vectorConflictPrefix, vectorConflicts } from '../plan-analysis/vector-reading'
+import { canonicalizeWallIntersections } from './wall-graph'
 export { analysisPasses } from './passes'
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y)
@@ -85,6 +86,11 @@ export function reconcile(
     }
     map.set(candidate.id, candidate)
   }
+  const canonical = canonicalizeWallIntersections([...map.values()], scale)
+  map.clear()
+  for (const candidate of canonical.candidates) map.set(candidate.id, candidate)
+  if (canonical.intersections)
+    warnings.push(`Canonicalized ${canonical.intersections} wall intersection${canonical.intersections === 1 ? '' : 's'} without creating duplicate wall IDs`)
   const ids = new Set(map.keys())
   const resolve = (id: string) => {
     const seen = new Set<string>()
@@ -156,12 +162,11 @@ export function reconcile(
           ]),
       ).values(),
     ].slice(0, 500),
-    understanding: understanding
-      ? {
-          ...understanding,
-          ...(ambiguities.length || kept.length !== previous.length ? { ambiguities } : {}),
-        }
-      : undefined,
+    sourceFeatureInventory: proposals.find((item) => item.sourceFeatureInventory)?.sourceFeatureInventory,
+    understanding: understanding && {
+      ...understanding,
+      ...(ambiguities.length || kept.length !== previous.length ? { ambiguities } : {}),
+    },
     architecturalRequirements: proposals.some((item) => item.architecturalRequirements)
       ? {
           typology:

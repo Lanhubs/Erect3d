@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { Candidate, AnalysisInput } from '../src/contracts/analysis'
-import { convertCandidates } from '../src/modules/plan-analysis/conversion'
+import { convertCandidates, convertCandidatesDetailed } from '../src/modules/plan-analysis/conversion'
 import { validateGeometry } from '../src/modules/projects/geometry-validation'
 import { fixture } from './helpers'
 import { newSlab } from '../../client/src/domain/levels'
@@ -116,24 +116,24 @@ test('a thin swung door leaf is not accepted as the wall opening geometry', () =
   const { project, level, input } = setup()
   level.walls[0].start.z = 1
   level.walls[0].end.z = 1
-  expect(() =>
-    convertCandidates(
-      project,
-      input,
-      'analysis_test',
-      [
-        {
-          ...base,
-          id: 'leaf',
-          kind: 'door',
-          wallId: level.walls[0].id,
-          points: [
-            { x: 0.2, y: 0.05 },
-            { x: 0.3, y: 0.15 },
-          ],
-        },
-      ],
-      { width: 1000, height: 1000 },
-    ),
-  ).toThrow('host wall gap')
+  const result = convertCandidatesDetailed(
+    project,
+    input,
+    'analysis_test',
+    [
+      {
+        ...base,
+        id: 'leaf',
+        kind: 'door',
+        wallId: level.walls[0].id,
+        points: [
+          { x: 0.2, y: 0.05 },
+          { x: 0.3, y: 0.15 },
+        ],
+      },
+    ],
+    { width: 1000, height: 1000 },
+  )
+  expect(result.document.buildings[0].levels[0].doors).toHaveLength(0)
+  expect(result.warnings.join(' ')).toContain('not a supported gap')
 })

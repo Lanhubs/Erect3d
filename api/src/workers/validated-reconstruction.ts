@@ -12,14 +12,18 @@ import { assertLease } from '../jobs/lease'
 import { mergeModelRepair } from './merge-model-repair'
 import { buildReconstruction } from '../modules/plan-analysis/reconstruction'
 import { reconstructionScale } from '../modules/plan-analysis/reconstruction-scale'
-import { buildableCandidates, modelQuality, type ModelQuality } from '../modules/plan-analysis/quality'
+import { buildableCandidates, modelQuality, withQualityIssues, type ModelQuality } from '../modules/plan-analysis/quality'
 import { sourceEnvelope } from './source-envelope'
 import { alignOpeningHosts } from './opening-hosts'
 import { needsSourceRepair } from './repair-context'
 import { repairSourceContext } from './repair-details'
 import { assertBuildingScope } from '../modules/ai/building-scope'
+import { planModel } from '../config/ai'
 import { analysisProgress } from './analysis-progress'
 import { reconstructionPlacement } from '../modules/plan-analysis/floor-placement'
+import { evaluateReconstruction } from '../modules/plan-analysis/fidelity'
+
+export type ReconstructionFidelity = ReturnType<typeof evaluateReconstruction>
 
 export function inspectReconstruction(
   project: Project,
@@ -27,22 +31,53 @@ export function inspectReconstruction(
   id: string,
   proposal: Intelligence,
   dimensions: { width: number; height: number },
+  fidelity?: { metrics?: ReconstructionFidelity },
 ): ModelQuality {
   let candidates = buildableCandidates(proposal.candidates)
   let diagnostic = proposal
   const errors: ModelQuality['issues'] = []
+  if (fidelity) fidelity.metrics = undefined
   // Collect independent element errors for ONE source repair. Temporary omission
   // is diagnostic only: the original proposal remains blocked and is never applied.
   for (let check = 0; check < 20; check++) {
     try {
-      const compiled = buildReconstruction(project, input, id, diagnostic, candidates, dimensions, true)
-      const quality = modelQuality(
-        proposal,
-        compiled,
-        input.levelId,
-        input.calibration.method === 'manual',
+      const diagnostics: { issues: ModelQuality['issues'] } = { issues: [] }
+      const compiled = buildReconstruction(
+        project,
+        input,
+        id,
+        diagnostic,
+        candidates,
         dimensions,
-        ['full', 'fixtures', 'furniture'].includes(input.options.mode),
+        true,
+        diagnostics,
+      )
+      if (fidelity) {
+        try {
+          const scale = reconstructionScale(input, proposal, dimensions.width, dimensions.height)
+          fidelity.metrics = evaluateReconstruction({
+            source: proposal.candidates,
+            project: compiled,
+            levelId: input.levelId,
+            scale: {
+              ...dimensions,
+              metresPerPixel: scale.calibration.metresPerPixel,
+            },
+          })
+        } catch {
+          // Fidelity reporting is diagnostic only; it must never block a valid model.
+        }
+      }
+      const quality = withQualityIssues(
+        modelQuality(
+          proposal,
+          compiled,
+          input.levelId,
+          input.calibration.method === 'manual',
+          dimensions,
+          ['full', 'fixtures', 'furniture'].includes(input.options.mode),
+        ),
+        diagnostics.issues,
       )
       const placement = reconstructionPlacement(project, input, proposal, dimensions)
       if (placement.note) {
@@ -91,9 +126,10 @@ export async function validatedReconstruction(
   signal: AbortSignal,
 ) {
   assertBuildingScope(proposal)
-  source = { ...source, model: config.QWEN_MODEL || source.model }
+  source = { ...source, model: planModel(config) }
   const dimensions = { width: source.width, height: source.height }
-  let quality = inspectReconstruction(project, input, job.id, proposal, dimensions)
+  const fidelity: { metrics?: ReconstructionFidelity } = {}
+  let quality = inspectReconstruction(project, input, job.id, proposal, dimensions, fidelity)
   const direct =
     input.options.engine === 'backend' &&
     input.options.purpose === 'rebuild' &&
@@ -147,6 +183,7 @@ export async function validatedReconstruction(
               },
             ],
           },
+          fidelity: fidelity.metrics,
         }
       }
       await db.begin(async (tx) => {
@@ -155,13 +192,26 @@ export async function validatedReconstruction(
         await tx`UPDATE ai_calls SET usage=${response.usage || {}}::jsonb WHERE id=${callId}`
       })
     }
-    const scale = reconstructionScale(input, proposal, source.width, source.height)
+    const scale = reconstructionScale(input, proposal, source.width, source.height),
+      beforeRepair = proposal
     proposal = mergeModelRepair(proposal, repaired, quality, input.options.mode, {
       ...dimensions,
       metresPerPixel: scale.calibration.metresPerPixel,
     })
     proposal = alignOpeningHosts(await sourceEnvelope(proposal, source.bytes), source.width, source.height)
-    quality = inspectReconstruction(project, input, job.id, proposal, dimensions)
+    if (
+      beforeRepair.candidates.some((item) => item.kind === 'wall') &&
+      !proposal.candidates.some((item) => item.kind === 'wall')
+    ) {
+      proposal = {
+        ...beforeRepair,
+        warnings: [
+          ...beforeRepair.warnings,
+          'The repair was rejected because it removed every structural wall; the pre-repair structure was retained.',
+        ].slice(0, 100),
+      }
+    }
+    quality = inspectReconstruction(project, input, job.id, proposal, dimensions, fidelity)
   }
   if (quality.status === 'blocked') {
     const invalidHostIds = new Set(
@@ -202,9 +252,9 @@ export async function validatedReconstruction(
             'An opening without a valid host wall remains reviewable evidence; it was not erected without a host.',
           ].slice(0, 100),
         }
-        quality = inspectReconstruction(project, input, job.id, proposal, dimensions)
+        quality = inspectReconstruction(project, input, job.id, proposal, dimensions, fidelity)
       }
     }
   }
-  return { proposal, quality }
+  return { proposal, quality, fidelity: fidelity.metrics }
 }

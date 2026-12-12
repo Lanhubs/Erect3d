@@ -23,6 +23,7 @@ export function SourceWorkflowSection({
   planSource,
   project,
   reconstructing,
+  reconstructionStatus,
   setLocalAnalysisMode,
   setManualScale,
   setMode,
@@ -41,6 +42,7 @@ export function SourceWorkflowSection({
   planSource: ReturnType<typeof usePlanSource>
   project: Project
   reconstructing: boolean
+  reconstructionStatus?: string
   setLocalAnalysisMode: Dispatch<SetStateAction<boolean>>
   setManualScale: Dispatch<SetStateAction<boolean>>
   setMode: Dispatch<SetStateAction<WorkspaceMode>>
@@ -92,7 +94,7 @@ export function SourceWorkflowSection({
             </span>
           </div>
           <button className="primary" disabled={reconstructing || readOnly} onClick={onBackendAnalysis}>
-            {reconstructing ? 'Reconstructing…' : 'Reconstruct in 3D'}
+            {reconstructionStatus || 'Reconstruct in 3D'}
           </button>
           {level.walls.length > 0 && <button onClick={() => chooseView('model')}>View 3D model</button>}
           {failedMessage && (

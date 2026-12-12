@@ -46,24 +46,36 @@ test('incomplete fields, invalid geometry and contradictory feature links are re
 
   const missingCandidate = structuredClone(complete)
   missingCandidate[0].sourceEvidenceIds = ['not-in-source']
-  expect(() => validateArchitecturalInterpretation(missingCandidate, candidates(), canopy)).toThrow()
+  const sanitized = validateArchitecturalInterpretation(missingCandidate, candidates(), canopy),
+    room = sanitized.find((feature) => feature.id === 'room-1')!
+  expect(room.sourceEvidenceIds).not.toContain('not-in-source')
 })
 
-test('model coverage rejects incompatible, unknown and unreconciled geometry references', () => {
+test('model coverage drops incompatible, unknown and unreconciled geometry references', () => {
   const incompatible = structuredClone(interpretation())
   incompatible[0].representedCandidateIds = ['column-candidate']
-  expect(() => validateArchitecturalInterpretation(incompatible, candidates(), canopy)).toThrow()
+  const incompatibleResult = validateArchitecturalInterpretation(incompatible, candidates(), canopy),
+    incompatibleRoom = incompatibleResult.find((feature) => feature.id === 'room-1')!
+  expect(incompatibleRoom.representedCandidateIds).toEqual([])
+  expect(incompatibleRoom.modelCoverage).toBe('ambiguous')
+  expect(incompatibleRoom.uncertaintyNotes).toContain(
+    'Cited geometry did not match this feature; representation is unverified.',
+  )
 
   const unknownSystem = structuredClone(interpretation())
   const overhead = unknownSystem.find((feature) => feature.id === 'cover-1')
   if (overhead && 'overhead' in overhead) overhead.representedSystemIds = ['unknown-system']
-  expect(() => validateArchitecturalInterpretation(unknownSystem, candidates(), canopy)).toThrow()
+  const unknownResult = validateArchitecturalInterpretation(unknownSystem, candidates(), canopy),
+    unknownCover = unknownResult.find((feature) => feature.id === 'cover-1')!
+  expect(unknownCover.representedSystemIds).toEqual([])
+  expect(unknownCover.modelCoverage).toBe('ambiguous')
 
-  const unreconciled = structuredClone(interpretation())
-  expect(() =>
-    validateArchitecturalInterpretation(unreconciled, candidates(), canopy, [], {
+  const unreconciled = structuredClone(interpretation()),
+    unreconciledResult = validateArchitecturalInterpretation(unreconciled, candidates(), canopy, [], {
       candidates: candidates().filter((candidate) => candidate.id !== 'room-candidate'),
       architecturalRequirements: canopy,
     }),
-  ).toThrow()
+    unreconciledRoom = unreconciledResult.find((feature) => feature.id === 'room-1')!
+  expect(unreconciledRoom.representedCandidateIds).toEqual([])
+  expect(unreconciledRoom.modelCoverage).toBe('ambiguous')
 })

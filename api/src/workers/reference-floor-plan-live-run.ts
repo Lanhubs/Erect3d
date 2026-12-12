@@ -1,12 +1,12 @@
 import type { AnalysisJob, Intelligence } from '../contracts/analysis'
-import { readConfig, type Config } from '../config/env'
-import { QwenProvider } from '../modules/ai/qwen'
+import type { Config } from '../config/env'
+import { GeminiProvider } from '../modules/ai/gemini'
 import { analysisPasses } from '../modules/ai/reconcile'
 import { buildFinalProposal } from './final-proposal'
 import { validateArchitecturalCompleteness } from './architectural-completeness'
 import { fixtureProject } from '../../../client/src/domain/fixture'
 import { convertProposal } from '../../../client/src/intelligence/convertProposal'
-const config = readConfig()
+import { planModel } from '../config/ai'
 
 export async function runReferenceFloorPlanAnalysis(input: {
   bytes: Uint8Array
@@ -17,7 +17,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
   config: Config
 }) {
   const { bytes, width, height, measured, sourceText, config } = input
-  const provider = new QwenProvider()
+  const provider = new GeminiProvider()
   const proposals: Intelligence[] = []
   for (const pass of analysisPasses('full', measured.complex, false, true, true)) {
     console.log(`${pass}: request started`)
@@ -42,7 +42,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
         candidates,
         pass,
         sourceText: sourceText.status === 'unavailable' ? undefined : sourceText,
-        model: config.QWEN_MODEL,
+        model: planModel(config),
         sourceFeatureInventory,
         purpose: 'rebuild',
         engine: 'backend',
@@ -70,41 +70,43 @@ export async function runReferenceFloorPlanAnalysis(input: {
     method: 'auto' as const,
     basisPixels: pixelSpan,
   }
-  const project = fixtureProject('Reference floor-plan reconstruction')
-  const building = project.buildings[0]
-  const level = building.levels[0]
-  level.walls = []
-  level.doors = []
-  level.windows = []
-  level.passages = []
-  level.rooms = []
-  level.slabs = []
-  level.columns = []
-  level.stairs = []
-  level.stairGuides = []
-  level.details = []
-  level.furniture = []
-  delete level.roof
-  delete building.roofSections
-  level.calibration = calibration
-  project.interpretation = {}
-  const job: AnalysisJob = {
-    sourceAssetId: 'reference-floor-plan',
-    sourceId: 'reference-floor-plan',
-    levelId: level.id,
-    calibration,
-    options: {
-      mode: 'full',
-      complex: measured.complex,
-      purpose: 'rebuild',
-      engine: 'backend',
-      strategy: 'direct',
-      designMode: 'faithful',
-      cloudConsent: true,
-    },
-    deterministicCandidates: [],
-  }
   const buildProject = async (currentProposals: Intelligence[]) => {
+    // convertProposal mutates its project. Each build starts from a clean
+    // fixture so the first pass and the repaired pass can be compared honestly.
+    const project = fixtureProject('Reference floor-plan reconstruction'),
+      building = project.buildings[0],
+      level = building.levels[0]
+    level.walls = []
+    level.doors = []
+    level.windows = []
+    level.passages = []
+    level.rooms = []
+    level.slabs = []
+    level.columns = []
+    level.stairs = []
+    level.stairGuides = []
+    level.details = []
+    level.furniture = []
+    delete level.roof
+    delete building.roofSections
+    level.calibration = calibration
+    project.interpretation = {}
+    const job: AnalysisJob = {
+      sourceAssetId: 'reference-floor-plan',
+      sourceId: 'reference-floor-plan',
+      levelId: level.id,
+      calibration,
+      options: {
+        mode: 'full',
+        complex: measured.complex,
+        purpose: 'rebuild',
+        engine: 'backend',
+        strategy: 'direct',
+        designMode: 'faithful',
+        cloudConsent: true,
+      },
+      deterministicCandidates: measured.candidates,
+    }
     const proposal = await buildFinalProposal({
       input: job,
       proposals: currentProposals,
@@ -135,7 +137,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
       sourceFeatures,
       interpretedFeatures,
       project: model,
-      levelId: level.id,
+      levelId: model.buildings[0].levels[0].id,
       dimensions: { width, height },
     })
   const issues = validate(first.project)
@@ -150,7 +152,7 @@ export async function runReferenceFloorPlanAnalysis(input: {
         height,
         candidates: first.proposal.candidates,
         pass: 'validated-model-repair',
-        model: config.QWEN_MODEL,
+        model: planModel(config),
         sourceText,
         sourceFeatureInventory: sourceFeatures,
         validationIssues: issues.map((issue) => `${issue.code}: ${issue.message}`),

@@ -1,6 +1,7 @@
 import { featureDecisionKey, featureInventory, type FeatureReview } from '../../contracts/feature-inventory'
 import type { Project } from '../../contracts/project'
 import { ApiError } from '../../security/errors'
+import { RECONSTRUCTION_PIPELINE_VERSION } from './pipeline-version'
 
 export function persistFeatureReviews(
   result: Record<string, unknown>,
@@ -43,6 +44,11 @@ export function persistProjectFeatureDecisions(
   const inventory = featureInventory.parse(result.featureInventory || [])
   const entries = new Map(inventory.map((entry) => [entry.id, entry]))
   const existing = new Map((project.featureDecisions || []).map((decision) => [decision.key, decision]))
+  const provenance = (result.provenance || {}) as {
+    analysisId?: string
+    model?: string
+    promptVersion?: number
+  }
   for (const review of resolved) {
     const entry = entries.get(review.featureId)
     if (!entry || !['needs-review', 'detected'].includes(entry.status))
@@ -57,6 +63,13 @@ export function persistProjectFeatureDecisions(
       ...(entry.sourceBounds ? { sourceBounds: entry.sourceBounds } : {}),
       decision: review.decision,
       ...(review.note ? { note: review.note } : {}),
+      ...(provenance.analysisId ? { analysisId: provenance.analysisId } : {}),
+      ...(provenance.model ? { model: provenance.model } : {}),
+      ...(provenance.promptVersion !== undefined ? { promptVersion: provenance.promptVersion } : {}),
+      pipelineVersion: RECONSTRUCTION_PIPELINE_VERSION,
+      reviewedAt: Date.now(),
+      // A user correction is review evidence, not an automatic training label.
+      verified: false,
     })
   }
   return { ...project, featureDecisions: [...existing.values()] }

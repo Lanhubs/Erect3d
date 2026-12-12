@@ -8,11 +8,16 @@ import { checksum } from '../../security/tokens'
 import { idempotent } from '../../security/idempotency'
 import { enqueue } from '../../jobs/queue'
 import { audit, emit } from '../audit/service'
-import { promptVersion } from '../ai/qwen'
+import { promptVersion } from '../ai/gemini'
+import { fastPlanModel, planModel } from '../../config/ai'
 import { loadDocument } from '../projects/documents'
 import { captureContext } from './model-context'
 import { isRasterMime } from '../../../../client/src/domain/sourceMime'
 import { billingEnforced, enforceDailyLimitIfUnbilled, reserveOperationCredit } from '../billing/credits'
+import { isReusableAnalysisPass } from './pass-reuse'
+import { RECONSTRUCTION_PIPELINE_VERSION } from './pipeline-version'
+
+const reconstructionPipelineVersion = RECONSTRUCTION_PIPELINE_VERSION
 
 export async function requestAnalysis(
   db: Database,
@@ -84,7 +89,7 @@ export async function requestAnalysis(
         'Sync the current source scale and alignment before requesting interpretation',
       )
     }
-    const model = config.QWEN_MODEL
+    const model = planModel(config)
     const [linked] =
       await tx`SELECT a.id,a.sha256,a.size,a.metadata,a.mime,a.state,s.raster_asset_id,s.page FROM source_plans s JOIN assets a ON a.id=s.original_asset_id
       WHERE s.project_id=${projectId} AND s.source_id=${source.id} AND a.project_id=${projectId}`
@@ -124,10 +129,11 @@ export async function requestAnalysis(
       documentHash: linked?.sha256,
       input: payload,
       model,
-      fastModel: config.QWEN_MODEL,
-      repairModel: config.QWEN_MODEL || model,
+      fastModel: fastPlanModel(config),
+      repairModel: planModel(config),
       promptVersion,
       schemaVersion: 5,
+      reconstructionPipelineVersion,
     })
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`analysis-cache:${projectId}:${cacheKey}`},0))`
     const [cached] = await tx`SELECT a.id,j.status FROM analyses a JOIN jobs j ON j.id=a.id
@@ -145,18 +151,24 @@ export async function requestAnalysis(
       await tx`UPDATE jobs SET max_attempts=1 WHERE id=${id}`
     await tx`INSERT INTO analyses(id,project_id,source_asset_id,source_hash,cache_key,model,prompt_version,schema_version,options)
       VALUES (${id},${projectId},${input.sourceAssetId},${asset.sha256},${cacheKey},${model},${promptVersion},5,${input.options}::jsonb)`
-    // A timed-out read/repair can resume exact, immutable source work. The cache
-    // key includes document hash, settings, revision, model and prompt version.
+    // A timed-out read/repair can resume exact, immutable source work. The cache key
+    // includes document hash, settings, revision, models, prompts and pipeline versions.
     if (input.options.engine === 'backend' && input.options.purpose === 'rebuild') {
       const [prior] =
         await tx`SELECT a.id FROM analyses a JOIN jobs j ON j.id=a.id WHERE a.project_id=${projectId} AND a.cache_key=${cacheKey}
         AND (a.status='failed' OR a.status='ready' AND a.result->'quality'->'issues' @> '[{"code":"REPAIR_UNAVAILABLE"}]'::jsonb)
         AND j.status IN ('failed','completed') AND EXISTS(SELECT 1 FROM analysis_passes p WHERE p.analysis_id=a.id AND p.pass NOT LIKE 'validated-model-repair%')
         ORDER BY a.created_at DESC LIMIT 1`
-      if (prior)
-        await tx`INSERT INTO analysis_passes(analysis_id,pass,proposal,usage)
-        SELECT ${id},pass,proposal,usage || jsonb_build_object('reusedFromAnalysisId',${prior.id}::text) FROM analysis_passes
-        WHERE analysis_id=${prior.id} AND pass NOT LIKE 'validated-model-repair%' ON CONFLICT DO NOTHING`
+      if (prior) {
+        const passes: { pass: string; proposal: unknown; usage: Record<string, unknown> | null }[] =
+          await tx`SELECT pass,proposal,usage FROM analysis_passes WHERE analysis_id=${prior.id}`
+        for (const { pass, proposal, usage } of passes) {
+          if (!isReusableAnalysisPass(pass, proposal)) continue
+          await tx`INSERT INTO analysis_passes(analysis_id,pass,proposal,usage)
+            VALUES (${id},${pass},${proposal}::jsonb,${{ ...(usage || {}), reusedFromAnalysisId: prior.id }}::jsonb)
+            ON CONFLICT DO NOTHING`
+        }
+      }
     }
     await tx`INSERT INTO ai_usage(actor_id,team_id,project_id,job_id,model,kind) VALUES (${actor.id},${project.team_id},${projectId},${id},${model},'plan.analyze')`
     await audit(tx, actor, projectId, 'analysis.requested', requestId, {

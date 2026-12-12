@@ -445,6 +445,13 @@ export type ProjectFeatureDecision = {
   sourceBounds?: { x: number; y: number; width: number; height: number }
   decision: 'confirm' | 'modify' | 'reject'
   note?: string
+  analysisId?: string
+  model?: string
+  promptVersion?: number
+  pipelineVersion?: number
+  reviewedAt?: number
+  /** Corrections are review evidence, not automatically verified training labels. */
+  verified?: boolean
 }
 export type Project = {
   id: string

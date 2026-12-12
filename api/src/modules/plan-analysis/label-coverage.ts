@@ -23,14 +23,20 @@ function textBox(label: SourceLabel, candidate: Candidate) {
 }
 function located(label: SourceLabel, candidate: Candidate, aspect = 1) {
   const p = { x: label.bounds.x + label.bounds.width / 2, z: label.bounds.y + label.bounds.height / 2 }
-  if (
-    candidate.points.length >= 3 &&
-    containsPoint(
-      candidate.points.map((p) => ({ x: p.x, z: p.y })),
+  if (candidate.points.length >= 3) {
+    const polygon = candidate.points.map((point) => ({ x: point.x, z: point.y }))
+    // OCR boxes follow printed ink, not room centres: a room label is often
+    // printed against the wall it names. The box touching the enclosure is the
+    // printed location even when the box centre falls just outside.
+    const probes = [
       p,
-    )
-  )
-    return true
+      { x: label.bounds.x, z: label.bounds.y },
+      { x: label.bounds.x + label.bounds.width, z: label.bounds.y },
+      { x: label.bounds.x + label.bounds.width, z: label.bounds.y + label.bounds.height },
+      { x: label.bounds.x, z: label.bounds.y + label.bounds.height },
+    ]
+    if (probes.some((probe) => containsPoint(polygon, probe))) return true
+  }
   if (candidate.curve) {
     const curve = candidate.curve,
       rx = curve.radius,

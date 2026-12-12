@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { Level, Selection } from '../domain/types'
 import { DoorMesh } from './DoorMesh'
+import { WindowMesh } from './WindowMesh'
 import { WallMesh } from './WallMesh'
 import { RoomSurface } from './RoomSurface'
 import { SlabMesh } from './SlabMesh'
@@ -20,6 +21,7 @@ import { useGraphicsSettings } from './GraphicsRuntime'
 import { RailingInstances } from './RailingInstances'
 import { createOpeningIndex } from '../geometry/hostedOpenings'
 import { hasWallJoin, resolveWallJunctions, validateWallGeometry } from '../geometry/junctions'
+import { roomDatum } from '../geometry/slabDatum'
 import { SceneIssue } from './SceneIssue'
 export function LevelGeometry({
   level,
@@ -83,7 +85,13 @@ export function LevelGeometry({
         <SlabMesh key={slab.id} slab={slab} selection={selection} select={select} />
       ))}
       {level.rooms.map((room) => (
-        <RoomSurface key={room.id} room={room} openings={floorOpenings} select={select} />
+        <RoomSurface
+          key={room.id}
+          room={room}
+          openings={floorOpenings}
+          elevation={roomDatum(level, room.polygon)}
+          select={select}
+        />
       ))}
       {!!facadeIds.size && (
         <ArchitectureFacade level={level} ids={facadeIds} color="#b7b6af" select={select} />
@@ -111,6 +119,17 @@ export function LevelGeometry({
             selection={selection}
             select={select}
             open={openDoors.has(door.id)}
+          />
+        ))}
+      {level.windows
+        .filter((window) => curtainIds.has(window.wallId))
+        .map((window) => (
+          <WindowMesh
+            key={window.id}
+            window={window}
+            wall={level.walls.find((w) => w.id === window.wallId)!}
+            selection={selection}
+            select={select}
           />
         ))}
       {level.doors
@@ -152,7 +171,11 @@ export function LevelGeometry({
           <ArchitecturalDetailMesh key={detail.id} detail={detail} selection={selection} select={select} />
         ))}
       {ceilings.map((panel) => (
-        <CeilingSurface key={`ceiling-${panel.room.id}`} {...panel} />
+        <CeilingSurface
+          key={`ceiling-${panel.room.id}`}
+          {...panel}
+          elevation={roomDatum(level, panel.room.polygon)}
+        />
       ))}
     </>
   )

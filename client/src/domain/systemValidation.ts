@@ -1,5 +1,6 @@
 import type { Building, Point } from './types'
 import type { BuildingSystem } from './buildingSystems'
+import { articulationFootprintProfiles } from './articulation'
 import { containsPolygon } from '../geometry/polygons'
 import { maxFloorInstances } from './floorRepetition'
 export function systemPoints(system: BuildingSystem): Point[] {
@@ -115,8 +116,10 @@ export function validateSystems(building: Building): string[] {
         error('detail dimensions must be positive')
       if (length / system.spacing > 4096) error('detail repetition exceeds its placement budget')
       if (system.footprint && !validRing(system.footprint)) error('detail footprint must be a simple polygon')
-      if (system.footprint && !['canopy', 'balcony', 'veranda'].includes(system.profile))
-        error('this detail uses its source span; polygon platforms belong to canopies, balconies or verandas')
+      if (system.footprint && !articulationFootprintProfiles.has(system.profile))
+        error(
+          'this detail uses its source span; polygon footprints belong to canopies, balconies, verandas or railings',
+        )
       if (
         system.footprint &&
         system.footprint.reduce(

@@ -8,6 +8,8 @@ import { fixtureProject } from '../../client/src/domain/fixture'
 import { convertProposal } from '../../client/src/intelligence/convertProposal'
 import { referenceFloorPlanReports } from '../src/workers/reference-floor-plan-reports'
 
+// Source measurement and OCR are image-heavy and can exceed Bun's 5s default
+// timeout on slower machines; the assertions themselves are deterministic.
 test('the reference floor plan preserves its spaces and an unresolved, editable stair guide', async () => {
   const bytes = new Uint8Array(
     await readFile(new URL('../../client/tests/fixtures/reference-floor-plan.jpg', import.meta.url)),
@@ -115,7 +117,7 @@ test('the reference floor plan preserves its spaces and an unresolved, editable 
     width: measured.report.width,
     height: measured.report.height,
   })
-  const convertedLevel = converted.buildings[0].levels[0]
+  const convertedLevel = converted.document.buildings[0].levels[0]
   expect(convertedLevel.stairGuides).toHaveLength(1)
   expect(convertedLevel.stairGuides![0]).toMatchObject({
     treadCount: stair!.treadCount,
@@ -148,4 +150,4 @@ test('the reference floor plan preserves its spaces and an unresolved, editable 
     'exterior-entrances',
     'multi-level-transitions',
   ])
-})
+}, 60000)

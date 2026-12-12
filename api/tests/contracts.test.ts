@@ -63,11 +63,11 @@ test('production environment cannot silently start with insecure TLS or wildcard
     readConfig({ DATABASE_URL: 'postgres://localhost/test', RATE_LIMIT_BACKEND: 'redis' }),
   ).toThrow()
 })
-test('AI timeout defaults to ten minutes and permits that configured maximum', () => {
+test('AI timeout defaults to thirty minutes and permits that configured maximum', () => {
   const config = readConfig({ DATABASE_URL: 'postgres://localhost/test' })
-  expect(config.AI_TIMEOUT_MS).toBe(600000)
-  expect(readConfig({ ...config, AI_TIMEOUT_MS: 600000 }).AI_TIMEOUT_MS).toBe(600000)
-  expect(() => readConfig({ ...config, AI_TIMEOUT_MS: 600001 })).toThrow()
+  expect(config.AI_TIMEOUT_MS).toBe(1800000)
+  expect(readConfig({ ...config, AI_TIMEOUT_MS: 3600000 }).AI_TIMEOUT_MS).toBe(3600000)
+  expect(() => readConfig({ ...config, AI_TIMEOUT_MS: 3600001 })).toThrow()
 })
 test('realtime only accepts bounded known operations and transient presence', () => {
   expect(messageSchema.safeParse({ type: 'admin.deleteEverything' }).success).toBe(false)
@@ -101,11 +101,10 @@ test('AI proposals preserve review and uncertainty and optional furniture stays 
   }
   expect(reconcile([], [proposal], 'structure').candidates).toHaveLength(1)
   expect(intelligenceSchema.safeParse({ ...proposal, coordinatesVersion: 2 }).success).toBe(false)
+  // Non-backend requests use the minimal reconstruction path; the backend
+  // direct path adds the pre-generation inventory for complex plans.
   expect(analysisPasses('structure', false)).toEqual([
-    'source-feature-inventory',
-    'global-understanding',
-    'structure',
-    'openings',
+    'reconstruct-model',
     'source-architectural-interpretation',
   ])
   expect(

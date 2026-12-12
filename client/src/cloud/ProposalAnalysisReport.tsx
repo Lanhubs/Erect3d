@@ -1,6 +1,7 @@
 import type { SourceDocument } from '../domain/types'
 import { featureReviewDecision, type FeatureReview } from '../../../api/src/contracts/feature-inventory'
 import { SourceTextReview } from './SourceTextReview'
+import { FidelityReport } from './FidelityReport'
 import type { Analysis } from './proposalReviewModel'
 
 /** Everything the server said about this reconstruction, before any of it touches the model. */
@@ -25,6 +26,7 @@ export function ProposalAnalysisReport({
     unresolved = inventory.filter((entry) => entry.status === 'needs-review' || entry.status === 'detected'),
     unresolvedIds = new Set(unresolved.map((entry) => entry.id)),
     savedReviews = inventory.filter((entry) => entry.reviewDecision),
+    fidelity = analysis.result?.fidelity,
     statusSummary = [...new Set(inventory.map((entry) => entry.status))]
       .map((status) => `${status}: ${inventory.filter((entry) => entry.status === status).length}`)
       .join(' · ')
@@ -56,6 +58,7 @@ export function ProposalAnalysisReport({
           ))}
         </details>
       )}
+      {fidelity && <FidelityReport fidelity={fidelity} />}
       {inventory.length > 0 && (
         <details open={unresolved.length > 0}>
           <summary>

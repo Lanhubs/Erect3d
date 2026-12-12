@@ -5,7 +5,8 @@ import { projectSchema } from '../../contracts/project'
 import { parse } from '../../contracts/http'
 import { ApiError } from '../../security/errors'
 import { digest } from '../../security/tokens'
-import { convertCandidates, imageToWorld } from './conversion'
+import { convertCandidatesDetailed, imageToWorld } from './conversion'
+import type { ModelQuality } from './quality'
 import { validateGeometry } from '../projects/geometry-validation'
 import { reconstructionPlacement } from './floor-placement'
 import { roofRegions } from '../../../../client/src/geometry/roofRegions'
@@ -26,17 +27,21 @@ export function buildReconstruction(
   candidates: Candidate[],
   dimensions: { width: number; height: number },
   replaceLevel = false,
+  diagnostics?: { issues: ModelQuality['issues'] },
 ) {
   const rebuilding = input.options.purpose === 'rebuild',
     document = structuredClone(project)
   const owners = new Set(proposal.architecturalRequirements?.systems.map((s) => s.boundaryId))
-  const unowned = candidates.find((c) => c.kind === 'architectural-boundary' && !owners.has(c.id))
-  if (unowned)
-    throw new ApiError(
-      422,
-      'ARCHITECTURE_OWNER_REQUIRED',
-      `Review ${unowned.id}: this outline needs a named semantic system with boundaryId=${unowned.id}; it cannot become an unowned mesh.`,
-    )
+  for (const c of candidates) {
+    if (c.kind === 'architectural-boundary' && !owners.has(c.id)) {
+      diagnostics?.issues.push({
+        code: 'ARCHITECTURE_OWNER_REQUIRED',
+        severity: 'error',
+        candidateId: c.id,
+        message: `Review ${c.id}: this outline needs a named semantic system with boundaryId=${c.id}; it cannot become an unowned mesh.`,
+      })
+    }
+  }
   const typology =
     proposal.architecturalRequirements?.typology || proposal.understanding?.buildingType || 'unknown'
   if (['arena', 'stadium'].includes(typology))
@@ -56,7 +61,25 @@ export function buildReconstruction(
         'OUTSIDE_SOURCE_REGION',
         `Review ${outside.id}: geometry is outside the selected floor-plan area.`,
       )
-    validateFootprint(proposal, candidates, dimensions.width, dimensions.height)
+    // Out-of-footprint geometry is reviewable evidence, not a hard preview failure.
+    // Record it as a diagnostic error and let the rest of the reconstruction compile.
+    try {
+      validateFootprint(proposal, candidates, dimensions.width, dimensions.height)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'OUTSIDE_FOOTPRINT') {
+        const candidate = candidates.find((item) =>
+          error.message.includes(`Review ${item.id}:`),
+        )
+        diagnostics?.issues.push({
+          code: 'OUTSIDE_FOOTPRINT',
+          severity: 'error',
+          candidateId: candidate?.id,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      } else {
+        throw error
+      }
+    }
     if (!replaceLevel)
       throw new ApiError(
         422,
@@ -115,12 +138,27 @@ export function buildReconstruction(
     )
   }
   const effective = reconstructionPlacement(project, input, proposal, dimensions).input
-  let converted = convertCandidates(document, effective, analysisId, candidates, dimensions)
-  const next = converted.buildings.find((item) => item.id === building.id)!,
+  const converted = convertCandidatesDetailed(document, effective, analysisId, candidates, dimensions)
+  for (const warning of converted.warnings)
+    diagnostics?.issues.push({ code: 'CONVERSION_WARNING', severity: 'warning', message: warning })
+  for (const skipped of converted.skipped)
+    diagnostics?.issues.push({
+      code: 'WALL_CONVERSION_LOST',
+      severity: 'error',
+      candidateId: skipped.id,
+      message: `Wall ${skipped.id} was selected but could not be compiled: ${skipped.reason}`,
+    })
+  const next = converted.document.buildings.find((item) => item.id === building.id)!,
     floor = next.levels.find((item) => item.id === level.id)!
+  if (candidates.some((item) => item.kind === 'wall' && item.action !== 'remove') && !floor.walls.length)
+    throw new ApiError(
+      422,
+      'STRUCTURE_REQUIRED',
+      'The selected wall candidates did not produce any domain walls. Review the conversion warnings before rebuilding.',
+    )
   if (rebuilding) {
     floor.calibration = effective.calibration
-    if (next.levels[0].id === floor.id) converted.calibration = effective.calibration
+    if (next.levels[0].id === floor.id) converted.document.calibration = effective.calibration
     floor.autoSlab = false
     const envelope =
       proposal.understanding?.footprint.map((point) =>
@@ -154,8 +192,9 @@ export function buildReconstruction(
         : footprintArea >= 250
           ? 3.2
           : undefined
-      if (targetHeight && floor.floorToFloorHeight <= 2.9 && targetHeight > floor.floorToFloorHeight) {
-        const previous = floor.floorToFloorHeight
+      const currentHeight = floor.floorToFloorHeight ?? 3
+      if (targetHeight && currentHeight <= 2.9 && targetHeight > currentHeight) {
+        const previous = currentHeight
         floor.floorToFloorHeight = targetHeight
         for (const wall of floor.walls) {
           if (Math.abs(wall.height - previous) < 0.05) wall.height = targetHeight
@@ -211,10 +250,10 @@ export function buildReconstruction(
       floor.autoRoof = regions.length > 0
     }
   }
-  applyFinishes(converted, floor, proposal)
-  applyArchitecturalSystems(converted, effective, analysisId, proposal, candidates, dimensions)
+  applyFinishes(converted.document, floor, proposal)
+  applyArchitecturalSystems(converted.document, effective, analysisId, proposal, candidates, dimensions)
   if (rebuilding) repairGeneratedFence(next)
-  const validated = parse(projectSchema, converted)
+  const validated = parse(projectSchema, converted.document)
   validateGeometry(validated)
   return validated
 }

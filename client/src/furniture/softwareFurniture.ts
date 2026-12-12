@@ -3,6 +3,7 @@ import type { Level } from '../domain/types'
 import { furnitureParts } from './assets'
 import { furnitureGeometry, geometryKey } from './geometry'
 import { partTransform } from './partTransform'
+import { furnitureDatum } from '../geometry/slabDatum'
 import type { SoftwareFace } from '../rendering/softwareDetails'
 import type { Vertex } from '../geometry/roof'
 export function softwareFurniture(level: Level): SoftwareFace[] {
@@ -16,7 +17,7 @@ export function softwareFurniture(level: Level): SoftwareFace[] {
       const geometry = cache.get(key)!,
         positions = geometry.getAttribute('position'),
         indices = geometry.index,
-        matrix = partTransform(object, part)
+        matrix = partTransform(object, part, furnitureDatum(level, object.position))
       const vertex = (i: number): Vertex =>
         new Vector3()
           .fromBufferAttribute(positions, indices ? indices.getX(i) : i)

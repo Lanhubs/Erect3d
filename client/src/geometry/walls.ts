@@ -40,13 +40,27 @@ export function wallSolids(
     const start = cuts[i],
       end = cuts[i + 1]
     if (end - start < 0.001) continue
-    const opening = openings.find((item) => item.start < end - 0.001 && item.end > start + 0.001)
-    if (!opening) solids.push({ start, end, bottom: 0, top: wall.height })
-    else {
-      if (opening.bottom > 0.001) solids.push({ start, end, bottom: 0, top: opening.bottom })
-      if (opening.top < wall.height - 0.001)
-        solids.push({ start, end, bottom: opening.top, top: wall.height })
+    // Every opening that covers this span contributes its blocked vertical band.
+    // A door and a transom window may share the same horizontal run; subtracting
+    // only the first one would leave glazing buried inside solid wall.
+    const covering = openings
+      .filter((item) => item.start < end - 0.001 && item.end > start + 0.001)
+      .map((item) => ({
+        bottom: Math.max(0, item.bottom),
+        top: Math.min(wall.height, item.top),
+      }))
+      .filter((item) => item.top > item.bottom + 0.001)
+      .sort((a, b) => a.bottom - b.bottom)
+    if (!covering.length) {
+      solids.push({ start, end, bottom: 0, top: wall.height })
+      continue
     }
+    let cursor = 0
+    for (const band of covering) {
+      if (band.bottom > cursor + 0.001) solids.push({ start, end, bottom: cursor, top: band.bottom })
+      cursor = Math.max(cursor, band.top)
+    }
+    if (cursor < wall.height - 0.001) solids.push({ start, end, bottom: cursor, top: wall.height })
   }
   return solids
 }

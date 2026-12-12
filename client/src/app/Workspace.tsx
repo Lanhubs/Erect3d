@@ -25,6 +25,7 @@ export function Workspace({
   back,
   onBackendAnalysis,
   reconstructing = false,
+  reconstructionStatus,
   statusContent,
   collaborate,
   assistant,
@@ -227,6 +228,7 @@ export function Workspace({
               planSource={planSource}
               project={project}
               reconstructing={reconstructing}
+              reconstructionStatus={reconstructionStatus}
               reviewView={reviewView}
               reuseGroundScale={reuseGroundScale}
               selectEntity={selectEntity}

@@ -2,7 +2,6 @@ import type { ArchitecturalFeature } from '../../contracts/architectural-feature
 import { architecturalFeatures } from '../../contracts/architectural-feature-validation'
 import type { Candidate, Intelligence } from '../../contracts/analysis'
 import type { ArchitecturalRequirements } from '../../contracts/architectural-requirements'
-import { ProviderFailure } from './provider'
 
 function candidateKinds(feature: ArchitecturalFeature): Candidate['kind'][] {
   switch (feature.category) {
@@ -38,7 +37,32 @@ function candidateKinds(feature: ArchitecturalFeature): Candidate['kind'][] {
   }
 }
 
-function issues(
+function systemMatches(
+  feature: ArchitecturalFeature,
+  systemId: string,
+  systemById: Map<string, ArchitecturalRequirements['systems'][number]>,
+) {
+  const system = systemById.get(systemId)
+  if (!system) return false
+  if (!system.boundaryId && feature.category !== 'other') return false
+  if (system.boundaryId && !feature.sourceEvidenceIds.includes(system.boundaryId)) return false
+  if (feature.category === 'overhead-cover')
+    return (
+      system.kind === 'articulation' &&
+      ['canopy', 'pergola', 'veranda'].includes(system.profile) &&
+      Boolean(system.boundaryId) &&
+      feature.sourceEvidenceIds.includes(system.boundaryId)
+    )
+  return true
+}
+
+/**
+ * Enforce the independence contract instead of trusting the model's references.
+ * Unknown evidence and incompatible geometry are removed, and a "represented"
+ * claim without compatible geometry is downgraded to ambiguous so it stays
+ * reviewable rather than certifying itself.
+ */
+function sanitize(
   features: ArchitecturalFeature[],
   sourceCandidates: Candidate[],
   requirements?: ArchitecturalRequirements,
@@ -60,66 +84,60 @@ function issues(
       ...sourceTextIds,
       ...sourceCandidates.filter((c) => /^(cv_|vx_|source_text_)/.test(c.id)).map((c) => c.id),
     ]),
-    knownSystems = new Set(systemById.keys()),
-    problems: string[] = []
+    problems: string[] = [],
+    cleaned = features.map((feature) => {
+      const next = { ...feature }
+      if (reservedIds.has(feature.id)) problems.push(`${feature.id}: feature ID collides with source evidence`)
 
-  for (const feature of features) {
-    if (reservedIds.has(feature.id)) problems.push(`${feature.id}: feature ID collides with source evidence`)
-    for (const id of feature.sourceEvidenceIds)
-      if (!knownEvidence.has(id)) problems.push(`${feature.id}: unknown source evidence ${id}`)
-    for (const id of feature.representedCandidateIds)
-      if (!candidateById.has(id)) problems.push(`${feature.id}: unknown represented candidate ${id}`)
-    for (const id of feature.representedSystemIds)
-      if (!knownSystems.has(id)) problems.push(`${feature.id}: unknown represented system ${id}`)
+      const unknownEvidence = feature.sourceEvidenceIds.filter((id) => !knownEvidence.has(id))
+      if (unknownEvidence.length)
+        problems.push(`${feature.id}: unknown source evidence ${unknownEvidence.join(', ')}`)
+      next.sourceEvidenceIds = feature.sourceEvidenceIds.filter((id) => knownEvidence.has(id))
 
-    const expectedKinds = candidateKinds(feature),
-      compatibleCandidates = feature.representedCandidateIds.filter((id) =>
-        expectedKinds.includes(candidateById.get(id)!.kind),
-      ),
-      compatibleSystems = feature.representedSystemIds.filter((id) => {
-        const system = systemById.get(id)
-        if (!system) return false
-        if (feature.category !== 'overhead-cover') return true
-        return (
-          system.kind === 'articulation' &&
-          ['canopy', 'pergola', 'veranda'].includes(system.profile) &&
-          Boolean(system.boundaryId && feature.sourceEvidenceIds.includes(system.boundaryId))
+      const expectedKinds = candidateKinds(feature),
+        unknownCandidates = feature.representedCandidateIds.filter((id) => !candidateById.has(id)),
+        incompatibleCandidates = feature.representedCandidateIds.filter(
+          (id) => candidateById.has(id) && !expectedKinds.includes(candidateById.get(id)!.kind),
+        ),
+        unknownSystems = feature.representedSystemIds.filter((id) => !systemById.has(id)),
+        incompatibleSystems = feature.representedSystemIds.filter(
+          (id) => systemById.has(id) && !systemMatches(feature, id, systemById),
         )
-      })
+      if (unknownCandidates.length)
+        problems.push(`${feature.id}: unknown represented candidate ${unknownCandidates.join(', ')}`)
+      if (incompatibleCandidates.length)
+        problems.push(`${feature.id}: represented candidate has an incompatible architectural category`)
+      if (unknownSystems.length)
+        problems.push(`${feature.id}: unknown represented system ${unknownSystems.join(', ')}`)
+      if (incompatibleSystems.length)
+        problems.push(`${feature.id}: represented system does not match the interpreted feature`)
 
-    if (
-      feature.representedCandidateIds.some(
-        (id) => !expectedKinds.includes(candidateById.get(id)?.kind as Candidate['kind']),
+      next.representedCandidateIds = feature.representedCandidateIds.filter(
+        (id) => candidateById.has(id) && expectedKinds.includes(candidateById.get(id)!.kind),
       )
-    )
-      problems.push(`${feature.id}: represented candidate has an incompatible architectural category`)
+      next.representedSystemIds = feature.representedSystemIds.filter((id) =>
+        systemMatches(next, id, systemById),
+      )
 
-    if (
-      feature.representedSystemIds.some((id) => {
-        const system = systemById.get(id)
-        return (
-          !system ||
-          (!system.boundaryId && feature.category !== 'other') ||
-          (system.boundaryId && !feature.sourceEvidenceIds.includes(system.boundaryId)) ||
-          (feature.category === 'overhead-cover' &&
-            (system.kind !== 'articulation' ||
-              !['canopy', 'pergola', 'veranda'].includes(system.profile) ||
-              !system.boundaryId ||
-              !feature.sourceEvidenceIds.includes(system.boundaryId)))
-        )
-      })
-    )
-      problems.push(`${feature.id}: represented system does not match the interpreted feature`)
-
-    if (feature.modelCoverage === 'represented' && !compatibleCandidates.length && !compatibleSystems.length)
-      problems.push(`${feature.id}: represented feature has no compatible proposed geometry`)
-    if (
-      feature.modelCoverage === 'missing' &&
-      (feature.representedCandidateIds.length > 0 || feature.representedSystemIds.length > 0)
-    )
-      problems.push(`${feature.id}: missing feature cannot cite represented geometry`)
-  }
-  return problems
+      if (feature.modelCoverage === 'represented' && !next.representedCandidateIds.length && !next.representedSystemIds.length) {
+        problems.push(`${feature.id}: represented feature has no compatible proposed geometry`)
+        next.modelCoverage = 'ambiguous'
+        next.uncertaintyNotes = [
+          ...next.uncertaintyNotes,
+          'Cited geometry did not match this feature; representation is unverified.',
+        ].slice(0, 20)
+      }
+      if (
+        feature.modelCoverage === 'missing' &&
+        (next.representedCandidateIds.length || next.representedSystemIds.length)
+      ) {
+        problems.push(`${feature.id}: missing feature cannot cite represented geometry`)
+        next.representedCandidateIds = []
+        next.representedSystemIds = []
+      }
+      return next
+    })
+  return { features: cleaned, problems }
 }
 
 export function validateArchitecturalInterpretation(
@@ -138,12 +156,10 @@ export function validateArchitecturalInterpretation(
     console.log('[qwen] architectural interpretation schema coercion fallback', { schemaIssues: issues })
     return []
   }
-  const problems = issues(parsed.data, sourceCandidates, requirements, sourceTextIds, proposed)
-  if (problems.length) {
+  const sanitized = sanitize(parsed.data, sourceCandidates, requirements, sourceTextIds, proposed)
+  if (sanitized.problems.length)
     console.log('[qwen] architectural interpretation coercion fallback', {
-      schemaIssues: problems.slice(0, 20),
+      schemaIssues: sanitized.problems.slice(0, 20),
     })
-    return parsed.data
-  }
-  return parsed.data
+  return sanitized.features
 }

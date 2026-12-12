@@ -9,6 +9,12 @@ import type { Wall } from './types'
 import { includedSpaces } from '../geometry/spaceReview'
 import { rebuildImportedRoof } from './roofDesign'
 import { repairGeneratedFence } from '../geometry/site'
+import {
+  deduplicateOpenings,
+  deduplicateRooms,
+  deduplicateSlabs,
+  deduplicateWalls,
+} from '../intelligence/convertGeometry'
 
 function wallBase(wall: Wall): Point[] {
   const dx = wall.end.x - wall.start.x,
@@ -85,6 +91,19 @@ export function acceptInterpretation(
     }))
   if (replace) Object.assign(level, { ...draft, rooms, slabs, columns, stairGuides: guides, autoSlab: false })
   else {
+    // Re-accepting the same interpretation must not create a second wall with
+    // the same id. Re-key every incoming wall, keep openings attached, then let
+    // the geometry dedupe merge the copies into the originals.
+    const wallIds = new Map<string, string>()
+    for (const wall of draft.walls) {
+      const id = uid('wall')
+      wallIds.set(wall.id, id)
+      wall.id = id
+    }
+    for (const opening of [...draft.doors, ...draft.windows, ...draft.passages]) {
+      const wallId = wallIds.get(opening.wallId)
+      if (wallId) opening.wallId = wallId
+    }
     level.walls.push(...draft.walls)
     level.doors.push(...draft.doors)
     level.windows.push(...draft.windows)
@@ -96,7 +115,14 @@ export function acceptInterpretation(
     level.columns ||= []
     level.columns.push(...columns)
     level.stairGuides ||= []
-    level.stairGuides.push(...guides)
+    level.stairGuides.push(...guides.map((guide) => ({ ...guide, id: uid('guide') })))
+    // Accepting twice, or accepting a fresh analysis of the same plan, must not
+    // stack duplicate walls, rooms, slabs or openings on top of the first pass.
+    const warnings: string[] = []
+    deduplicateWalls(level, new Set<string>(), new Map<string, string>(), warnings)
+    deduplicateOpenings(level, warnings)
+    deduplicateRooms(level, warnings)
+    deduplicateSlabs(level, warnings)
   }
   level.autoSlab = false
   level.autoRoof = false

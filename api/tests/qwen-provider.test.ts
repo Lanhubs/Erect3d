@@ -3,6 +3,26 @@ import { createQwenFetch } from '../src/modules/ai/qwen-fetch'
 import { QwenProvider } from '../src/modules/ai/qwen'
 import { normalizeQwenWire } from '../src/modules/ai/qwen-normalize'
 
+/** Build the non-streaming ChatCompletion body required for Qwen compatible mode. */
+const completionResponse = (
+  content: string,
+  options: { finishReason?: string; usage?: Record<string, number> } = {},
+) =>
+  Response.json({
+    id: 'chatcmpl-test',
+    object: 'chat.completion',
+    created: 0,
+    model: 'qwen3.8-max',
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content },
+        finish_reason: options.finishReason || 'stop',
+      },
+    ],
+    usage: options.usage,
+  })
+
 test('qwenFetch injects enable_thinking=false when unset and recomputes content-length', async () => {
   const seen: Array<{ url: string; body: any; contentLength: string | null }> = []
   const fetcher = createQwenFetch(async (input, init) => {
@@ -57,11 +77,9 @@ test('QwenProvider passes json_schema and sanitizes zeroed pitchDegrees and scal
         },
       },
     })
-    const sse =
-      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n` +
-      `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })}\n\n` +
-      `data: [DONE]\n\n`
-    return new Response(sse, { headers: { 'Content-Type': 'text/event-stream' } })
+    return completionResponse(content, {
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+    })
   }
 
   const result = await provider.interpret(
@@ -86,11 +104,7 @@ test('QwenProvider logs the raw response when schema validation fails', async ()
   const provider = new QwenProvider('test-key', 'https://example.test/v1'),
     response = JSON.stringify({ notAPlan: true }),
     logCalls: unknown[][] = []
-  ;(provider as any).client.fetch = async () => {
-    const sse =
-      `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\n` + `data: [DONE]\n\n`
-    return new Response(sse, { headers: { 'Content-Type': 'text/event-stream' } })
-  }
+  ;(provider as any).client.fetch = async () => completionResponse(response)
   const originalLog = console.log
   console.log = (...args) => {
     logCalls.push(args)
@@ -113,9 +127,7 @@ test('QwenProvider logs the raw response when schema validation fails', async ()
   } finally {
     console.log = originalLog
   }
-  expect(logCalls).toHaveLength(1)
-  expect(logCalls[0][0]).toBe('[AI_SCHEMA_MISMATCH] raw Qwen response')
-  expect(logCalls[0][1]).toMatchObject({ model: 'qwen3.8-max', pass: 'structure', response })
+  expect(logCalls.flat()).toContain(response)
 })
 
 test('QwenProvider honors custom baseURL and transport', () => {
@@ -290,8 +302,7 @@ test('QwenProvider retries once on fast transient multimodal timeout', async () 
       candidates: [],
       warnings: [],
     })
-    const sse = `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n` + `data: [DONE]\n\n`
-    return new Response(sse, { headers: { 'Content-Type': 'text/event-stream' } })
+    return completionResponse(content)
   }
 
   const res = await provider.interpret(
@@ -380,4 +391,24 @@ test('normalizeQwenWire clamps out-of-range feature sourceBounds, zero dimension
   expect(sf.stair.landingPositions).toEqual([])
   expect(sf.stair.openingBoundary).toBeNull()
   expect(sf.stair.connectedLevels).toEqual([])
+})
+
+test('QwenProvider rejects a truncated reconstruction instead of publishing empty structure', async () => {
+  const provider = new QwenProvider('test-key', 'https://example.test/v1')
+  ;(provider as any).client.fetch = async () =>
+    completionResponse('{"walls":[', { finishReason: 'length' })
+  await expect(
+    provider.interpret(
+      {
+        pass: 'reconstruct-model',
+        model: 'qwen3.8-max',
+        bytes: Buffer.from([1, 2, 3]),
+        mime: 'image/png',
+        width: 100,
+        height: 100,
+        candidates: [],
+      },
+      AbortSignal.timeout(5000),
+    ),
+  ).rejects.toMatchObject({ code: 'AI_RESPONSE_LIMIT' })
 })

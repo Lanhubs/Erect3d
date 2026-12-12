@@ -32,7 +32,7 @@ export type IntelligenceInput = {
   designMode?: 'faithful' | 'creative'
   designReference?: { bytes: Uint8Array; mime: string }
   crop?: { bytes: Uint8Array; mime: string }
-  /** When set, overrides the Qwen thinking mode for this call. Omit to use qwenFetch default. */
+  /** When set, overrides the model thinking mode for this call. Omit to use provider default. */
   enable_thinking?: boolean
 }
 export type IntelligenceResult = { proposal: Intelligence; usage?: Record<string, number | undefined> }
@@ -86,9 +86,7 @@ export function classifyFailure(error: unknown) {
       ) ||
       /fetch|network|socket|connect|enotfound|eai_again|econnreset|etimedout|ehostunreach|econnrefused|unable to connect|getaddrinfo|tls|ssl|failed to fetch/i.test(
         causeMsg,
-      ) ||
-      (error.stack &&
-        /node_modules[\\/]@google[\\/]genai[\\/]dist[\\/].*?index\.(?:mjs|cjs):\d+:\d+/.test(error.stack))
+      )
     ) {
       return new ProviderFailure('AI_NETWORK', true)
     }

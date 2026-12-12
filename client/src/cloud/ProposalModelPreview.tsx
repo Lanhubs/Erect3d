@@ -68,14 +68,24 @@ export function ProposalModelPreview({
     const request = JSON.parse(requestKey) as ServerPreviewRequest
     const { analysisId, ...body } = request
     api
-      .request<{ document: Project }>(`/analysis/${analysisId}/preview`, 'POST', {
+      .request<{
+        document: Project
+        quality?: { status: string; issues: { severity: string; message: string }[] }
+      }>(`/analysis/${analysisId}/preview`, 'POST', {
         ...body,
         operationId: `preview:${analysisId}`,
       })
       .then((result) => {
         if (alive) {
           setServerModel(result.document)
-          onValidated?.(true)
+          const blocking = result.quality?.status === 'blocked'
+          setServerError(
+            blocking
+              ? result.quality?.issues.find((issue) => issue.severity === 'error')?.message ||
+                  'The proposed model has blocking validation issues.'
+              : '',
+          )
+          onValidated?.(!blocking)
         }
       })
       .catch((error) => {
@@ -90,7 +100,7 @@ export function ProposalModelPreview({
   }, [open, requestKey])
   const preview = useMemo(() => {
     const level = activeLevel(project, levelId)
-    if (!open || !level.calibration || serverOnly) return { project, issue: '' }
+    if (!open || !level.calibration || serverRequest) return { project, issue: '' }
     try {
       const input = {
         sourceAssetId: 'preview',
@@ -112,11 +122,9 @@ export function ProposalModelPreview({
     } catch (error) {
       return { project, issue: (error as Error).message }
     }
-  }, [open, project, levelId, source, candidates, designs, serverOnly])
+  }, [open, project, levelId, source, candidates, designs, serverRequest])
   const displayed = enhanced
-    ? serverOnly
-      ? acceptedModel || serverModel || project
-      : preview.project
+    ? acceptedModel || (serverRequest ? serverModel || project : preview.project)
     : project
   const building = displayed.buildings.find((building) =>
     building.levels.some((level) => level.id === levelId),
@@ -181,7 +189,6 @@ export function ProposalModelPreview({
                   {preview.warnings.join(' ')}
                 </p>
               )}
-              {preview.warnings?.length && console.warn('[ProposalModelPreview] warnings:', preview.warnings)}
               {serverError && <p role="alert">Server model needs correction: {serverError}</p>}
               {applyError && <p role="alert">{applyError}</p>}
               {enhanced && serverRequest && !serverModel ? (

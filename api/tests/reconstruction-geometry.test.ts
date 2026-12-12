@@ -5,7 +5,7 @@ import { reconstructionScale } from '../src/modules/plan-analysis/reconstruction
 import { sourceDetails } from '../src/workers/source-document'
 import sharp from 'sharp'
 import { buildableCandidates, modelQuality } from '../src/modules/plan-analysis/quality'
-import { inspectReconstruction } from '../src/workers/validated-reconstruction'
+import { inspectReconstruction, type ReconstructionFidelity } from '../src/workers/validated-reconstruction'
 import { fixture } from './helpers'
 const ring = [
   { x: 0.1, y: 0.2 },
@@ -215,12 +215,48 @@ test('server validation reports independent geometry errors together without alt
   }
   const quality = inspectReconstruction(project, input, 'analysis', original, { width: 1000, height: 800 })
   expect(quality.status).toBe('blocked')
-  expect(quality.issues.filter((item) => item.severity === 'error').map((item) => item.candidateId)).toEqual([
-    'outside',
-    'bad-door',
-  ])
+  expect(quality.issues.filter((item) => item.severity === 'error').map((item) => item.candidateId)).toEqual(['outside'])
+  expect(quality.issues.some((issue) => issue.code === 'CONVERSION_WARNING' && issue.message.includes('bad-door'))).toBe(true)
   expect(original).toEqual(before)
   expect(project.buildings[0].levels[0].walls).toHaveLength(1)
+})
+test('successful validation captures fidelity metrics without another model call', () => {
+  const project = fixture(),
+    level = project.buildings[0].levels[0],
+    walls: Candidate[] = ring.map((point, index) => ({
+      ...base,
+      id: `wall-${index}`,
+      kind: 'wall',
+      points: [point, ring[(index + 1) % 4]],
+      thickness: 0.01,
+    })),
+    input = {
+      sourceAssetId: 'asset',
+      sourceId: 'source',
+      levelId: level.id,
+      calibration: {
+        a: { x: 0, z: 0 },
+        b: { x: 1000, z: 0 },
+        knownMetres: 10,
+        metresPerPixel: 0.01,
+        method: 'auto' as const,
+      },
+      deterministicCandidates: [],
+      options: {
+        mode: 'rooms' as const,
+        complex: false,
+        engine: 'backend' as const,
+        purpose: 'rebuild' as const,
+        cloudConsent: true as const,
+      },
+    },
+    fidelity: { metrics?: ReconstructionFidelity } = {},
+    quality = inspectReconstruction(project, input, 'analysis', { ...proposal, candidates: walls }, { width: 1000, height: 800 }, fidelity)
+  expect(quality.status).not.toBe('blocked')
+  expect(fidelity.metrics?.sourceWallCandidates).toBe(4)
+  expect(fidelity.metrics?.compiledWallSegments).toBe(4)
+  expect(fidelity.metrics?.wallCandidateRecall).toBe(1)
+  expect(fidelity.metrics?.wallSegmentPrecision).toBe(1)
 })
 test('backend annotated scale applies only to a fresh automatic reconstruction and never replaces manual or enhancement scale', () => {
   const input: AnalysisInput = {
@@ -265,4 +301,27 @@ test('large source images supply four overlapping server crops; small plans avoi
   expect(selected[0].region.width).toBeCloseTo(0.22)
   expect(selected[0].region.height).toBeCloseTo(0.44)
   expect(selected.every((c) => c.region.x >= 0.5 && c.region.x + c.region.width <= 0.900001)).toBe(true)
+})
+test('measured features tighten only their own quadrant while empty quadrants keep broad coverage', async () => {
+  const bytes = await sharp({ create: { width: 2600, height: 800, channels: 3, background: 'white' } })
+      .png()
+      .toBuffer(),
+    feature: Candidate = {
+      id: 'cv_edge_1',
+      kind: 'wall',
+      points: [
+        { x: 0.7, y: 0.7 },
+        { x: 0.9, y: 0.7 },
+      ],
+      confidence: 0.8,
+      evidence: 'Native measurement',
+      uncertainties: [],
+      needsReview: true,
+    },
+    details = await sourceDetails(bytes, 2600, 800, true, undefined, [feature])
+  expect(details).toHaveLength(4)
+  const bottomRight = details.find((detail) => detail.region.x > 0.45 && detail.region.y > 0.45)!
+  expect(bottomRight.region).toEqual({ x: 0.55, y: 0.55, width: 0.45, height: 0.45 })
+  expect((await sharp(bottomRight.bytes).metadata()).width).toBe(1170)
+  expect(details.find((detail) => detail.region.x === 0 && detail.region.y === 0)).toBeDefined()
 })

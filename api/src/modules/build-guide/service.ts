@@ -1,6 +1,7 @@
 import type { Database } from '../../db/connection'
 import type { Config } from '../../config/env'
 import { loadDocument } from '../projects/documents'
+import { planModel } from '../../config/ai'
 import type { Project } from '../../contracts/project'
 import { buildEstimate } from '../../../../client/src/buildGuide/estimate'
 import { sanitizeBuildPlan } from '../../../../client/src/domain/buildPlan'
@@ -62,7 +63,7 @@ export async function runGuideNarrative(
   const snapshot = await loadDocument(db, projectId)
   const document = snapshot.document as Project
   const estimatePayload = guidePayload(document, payload.notes)
-  const model = payload.model || config.QWEN_MODEL
+  const model = payload.model || planModel(config)
   const reply = await provider.narrate(model, estimatePayload, signal)
   const narrative = parseGuideNarrative(reply.text)
   if (meta?.actorId) {

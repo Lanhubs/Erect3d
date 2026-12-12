@@ -8,6 +8,7 @@ import { inspectReconstruction } from '../src/workers/validated-reconstruction'
 import { repairContext } from '../src/workers/repair-context'
 import { architecturalRequirements } from '../src/contracts/architectural-requirements'
 import type { AnalysisInput } from '../src/contracts/analysis'
+import { articulationParts } from '../../client/src/geometry/articulationCompiler'
 const points = [
   [0.2, 0.2],
   [0.8, 0.2],
@@ -196,6 +197,104 @@ test('source outlines erect only their editable semantic architecture and keep p
     ),
   ).toThrow('source boundary')
 })
+test('a deck railing traced as a polygon is erected as a perimeter guard instead of failing preview', () => {
+  const { project, input } = setup(),
+    proposal = source()
+  proposal.candidates.push({
+    id: 'deck-railing',
+    kind: 'architectural-boundary',
+    points: [
+      { x: 0.82, y: 0.3 },
+      { x: 0.82, y: 0.8 },
+      { x: 0.95, y: 0.8 },
+      { x: 0.95, y: 0.3 },
+    ],
+    confidence: 0.9,
+    evidence: 'Deck railing traced around the rear deck',
+    uncertainties: [],
+    needsReview: true,
+  })
+  proposal.architecturalRequirements!.systems.push({
+    id: 'deck-railing',
+    name: 'Deck Railing',
+    kind: 'articulation',
+    profile: 'railing',
+    material: 'metal',
+    side: 'left',
+    boundaryId: 'deck-railing',
+    origin: 'detected',
+    evidence: 'Deck railing depicted around the rear deck',
+    parameters: { height: 1.1, depth: 0.05, thickness: 0.05, spacing: 0.45 },
+  })
+  const building = buildReconstruction(
+      project,
+      input,
+      'railing',
+      proposal,
+      proposal.candidates,
+      { width: 1000, height: 1000 },
+      true,
+    ).buildings[0],
+    railing = building.systems!.systems.find((system) => system.name === 'Deck Railing')
+  if (!railing || railing.kind !== 'articulation') throw new Error('Missing deck railing')
+  expect(railing.footprint).toHaveLength(4)
+  const parts = articulationParts(railing, building.levels[0])
+  expect(parts.body).toHaveLength(0)
+  expect(parts.edge.length).toBeGreaterThan(6)
+  // The first edge is the building attachment; the other three runs carry rails.
+  expect(parts.edge.some((part) => part.center[0] > 9.4)).toBe(true)
+  expect(parts.edge.some((part) => part.center[2] > 7.9)).toBe(true)
+  expect(parts.edge.some((part) => part.center[2] < 3.1 && part.center[0] > 8.3)).toBe(true)
+})
+
+test('a polygonal linear detail keeps its source span instead of blocking preview', () => {
+  const { project, input } = setup(),
+    proposal = source()
+  proposal.candidates.push({
+    id: 'screened-porch',
+    kind: 'architectural-boundary',
+    points: [
+      { x: 0.2, y: 0.82 },
+      { x: 0.8, y: 0.82 },
+      { x: 0.8, y: 0.9 },
+      { x: 0.2, y: 0.9 },
+    ],
+    confidence: 0.9,
+    evidence: 'Screened porch outline along the rear facade',
+    uncertainties: [],
+    needsReview: true,
+  })
+  proposal.architecturalRequirements!.systems.push({
+    id: 'screened-porch',
+    name: 'Rear Screened Porch',
+    kind: 'articulation',
+    profile: 'cladding',
+    material: 'glass',
+    side: 'left',
+    boundaryId: 'screened-porch',
+    origin: 'detected',
+    evidence: 'Screened porch enclosure depicted on the source plan',
+    parameters: { height: 3, depth: 0.08, thickness: 0.05, spacing: 1 },
+  })
+  const building = buildReconstruction(
+      project,
+      input,
+      'screened-porch',
+      proposal,
+      proposal.candidates,
+      { width: 1000, height: 1000 },
+      true,
+    ).buildings[0],
+    cladding = building.systems!.systems.find((system) => system.name === 'Rear Screened Porch')
+  if (!cladding || cladding.kind !== 'articulation') throw new Error('Missing screened porch')
+  expect(cladding.profile).toBe('cladding')
+  expect(cladding.footprint).toBeUndefined()
+  expect(cladding.path).toEqual([
+    { x: 2, z: 8.2 },
+    { x: 8, z: 8.2 },
+  ])
+})
+
 test('curved architectural outlines survive reconciliation without being downgraded to invalid wall strokes', () => {
   const proposal = source(),
     outline = proposal.candidates.find((c) => c.id === 'proposal')!

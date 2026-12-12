@@ -5,6 +5,7 @@ import { PrivateFilesystem } from '../storage/filesystem'
 import { RateLimiter } from '../security/rate-limit'
 import { Metrics } from '../middleware/observability'
 import { Hub } from '../realtime/hub'
+import { GeminiProvider } from '../modules/ai/gemini'
 import { QwenProvider } from '../modules/ai/qwen'
 import type { PlanIntelligenceProvider } from '../modules/ai/provider'
 import { Readiness } from '../middleware/readiness'
@@ -35,21 +36,29 @@ export function createServices(
       : config.R2_BUCKET
         ? new PrivateR2(config)
         : undefined)
+  const aiConfigured =
+    config.AI_PROVIDER === 'kimi'
+      ? Boolean(config.MOONSHOT_API_KEY)
+      : config.AI_PROVIDER === 'qwen'
+        ? Boolean(config.DASHSCOPE_API_KEY)
+        : Boolean(config.GEMINI_API_KEY)
   const provider =
     overrides.provider ||
-    (config.DASHSCOPE_API_KEY
-      ? new QwenProvider()
+    (aiConfigured
+      ? config.AI_PROVIDER === 'gemini'
+        ? new GeminiProvider()
+        : new QwenProvider()
       : undefined)
   const editingProvider =
     overrides.editingProvider ||
-    (config.DASHSCOPE_API_KEY
+    (aiConfigured
       ? (provider as unknown as EditingProvider)
       : undefined)
   // The build guide's AI layer is opt-in per deployment (GUIDE_AI_ENABLED) so a
   // borrowed key can never be spent by accident.
   const guideProvider =
     overrides.guideProvider ||
-    (config.DASHSCOPE_API_KEY && config.GUIDE_AI_ENABLED === 'true'
+    (aiConfigured && config.GUIDE_AI_ENABLED === 'true'
       ? (provider as unknown as GuideProvider)
       : undefined)
   const telemetry =

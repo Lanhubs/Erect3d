@@ -28,6 +28,7 @@ export function WorkspaceSourcePanels({
   planSource,
   project,
   reconstructing,
+  reconstructionStatus,
   reviewView,
   reuseGroundScale,
   selectedDetection,
@@ -57,6 +58,7 @@ export function WorkspaceSourcePanels({
   planSource: ReturnType<typeof usePlanSource>
   project: Project
   reconstructing: boolean
+  reconstructionStatus?: string
   reviewView: ReviewView
   reuseGroundScale: () => void
   selectedDetection: string | null
@@ -84,6 +86,7 @@ export function WorkspaceSourcePanels({
         planSource={planSource}
         project={project}
         reconstructing={reconstructing}
+        reconstructionStatus={reconstructionStatus}
         setLocalAnalysisMode={setLocalAnalysisMode}
         setManualScale={setManualScale}
         setMode={setMode}

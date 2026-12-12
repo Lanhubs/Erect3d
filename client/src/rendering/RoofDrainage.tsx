@@ -38,6 +38,7 @@ export function RoofDrainage({
   fasciaThickness = 0.045,
   bottom,
   enabled,
+  downpipes = false,
 }: {
   eaves: [Vertex, Vertex][]
   supports: Point[][]
@@ -45,6 +46,8 @@ export function RoofDrainage({
   fasciaThickness?: number
   bottom: number
   enabled: boolean
+  /** Downpipes are opt-in: exposed vertical pipes make a realistic roof look like wiring. */
+  downpipes?: boolean
 }) {
   const clearance = fasciaThickness > 0 ? fasciaThickness + 0.006 : 0.02
   const gutters = useMemo(
@@ -52,8 +55,8 @@ export function RoofDrainage({
       [eaves, supports, clearance],
     ),
     pipes = useMemo(
-      () => roofDownpipes(eaves, supports, fasciaDepth, undefined, clearance),
-      [eaves, supports, fasciaDepth, clearance],
+      () => (downpipes ? roofDownpipes(eaves, supports, fasciaDepth, undefined, clearance) : []),
+      [eaves, supports, fasciaDepth, clearance, downpipes],
     )
   if (!enabled) return null
   return (
@@ -61,7 +64,8 @@ export function RoofDrainage({
       {gutters.map(([a, b], index) => (
         <Gutter key={`gutter-${index}`} a={a} b={b} />
       ))}
-      {pipes.map(({ gutter, wallTop }, index) => {
+      {downpipes &&
+        pipes.map(({ gutter, wallTop }, index) => {
         const base: Vertex = [wallTop[0], bottom, wallTop[2]]
         return (
           <group key={`downpipe-${index}`}>

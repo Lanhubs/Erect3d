@@ -99,13 +99,14 @@ export function refreshAutoSlabs(level: Level) {
   else if (level.autoSlab && !level.slabs.length) level.slabs.push(newSlab(polygon, level.slabThickness))
 }
 
-export function connectAdjacentLevels(project: Project) {
+export function connectAdjacentLevels(project: Project, repairOnly = false) {
   const levels = project.buildings[0].levels.toSorted((a, b) => a.elevation - b.elevation)
   for (let index = 0; index < levels.length - 1; index++) {
     const from = levels[index],
       to = levels[index + 1]
     if (from.locked || to.locked) continue
     const existing = from.stairs?.find((stair) => stair.fromLevelId === from.id && stair.toLevelId === to.id)
+    if (!existing && repairOnly) continue
     if (!existing && from.stairGuides?.length) {
       for (const guide of from.stairGuides)
         connectStairGuide(project, from.id, guide.id, to.id, 'straight', false)
@@ -194,11 +195,10 @@ export function normalizeProject(input: Project): Project {
     }
     repairImportedRoofs(building)
     repairGeneratedFence(building)
-    // Parametric architecture owns its explicit circulation connections. A
-    // missing inferred stair is a review item, not permission to place another
-    // stair in an unrelated room while loading the saved document.
+    // Loading may repair openings for existing stairs, but unresolved guides
+    // and missing stairs require an explicit connection action.
     if (!building.architecture && !building.systems?.systems.length)
-      connectAdjacentLevels({ ...project, buildings: [building] })
+      connectAdjacentLevels({ ...project, buildings: [building] }, true)
   }
   return project
 }

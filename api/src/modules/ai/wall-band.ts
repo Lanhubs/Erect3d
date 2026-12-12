@@ -1,10 +1,16 @@
 import type { Candidate } from '../../contracts/analysis'
 import type { ImageScale } from './candidateChecks'
 export function sameWallBand(a: Candidate, b: Candidate, scale?: ImageScale) {
-  if (!scale || !a.thickness || !b.thickness || a.points.length !== 2 || b.points.length !== 2) return false
+  if (!scale || a.points.length !== 2 || b.points.length !== 2) return false
+  // Derive a thickness when the provider omitted it: wall bands are measured in
+  // normalized image units; use a conservative estimate so AI-redrawn walls can
+  // still merge with measured duplicates without absorbing unrelated partitions.
+  const defaultThickness = 0.006
+  const ta = a.thickness ?? defaultThickness
+  const tb = b.thickness ?? defaultThickness
   // A misread coloured region must not absorb nearby real partitions merely
   // because its apparent band is very wide. Retain both pieces for review.
-  if (Math.max(a.thickness, b.thickness) * scale.width * scale.metresPerPixel > 1.5) return false
+  if (Math.max(ta, tb) * scale.width * scale.metresPerPixel > 1.5) return false
   const pixel = (p: { x: number; y: number }) => ({ x: p.x * scale.width, y: p.y * scale.height })
   const [start, end] = a.points.map(pixel),
     [first, last] = b.points.map(pixel)
@@ -17,7 +23,7 @@ export function sameWallBand(a: Candidate, b: Candidate, scale?: ImageScale) {
   if (!length || !span || Math.abs((dx * ox + dy * oy) / (length * span)) < 0.999) return false
   const across = (p: { x: number; y: number }) =>
     Math.abs((p.x - start.x) * dy - (p.y - start.y) * dx) / length
-  const thickness = Math.max(a.thickness, b.thickness) * scale.width
+  const thickness = Math.max(ta, tb) * scale.width
   if (Math.max(across(first), across(last)) > thickness / 2) return false
   const along = (p: { x: number; y: number }) => ((p.x - start.x) * dx + (p.y - start.y) * dy) / length
   const low = Math.min(along(first), along(last)),

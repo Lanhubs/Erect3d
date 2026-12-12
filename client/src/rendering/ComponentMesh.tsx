@@ -96,8 +96,6 @@ export function ComponentMesh({
     }
   }, [component])
 
-  if (!geometry) return null
-
   const position = useMemo(() => {
     if (component.position) {
       return [component.position.x, component.elevation, component.position.z] as [number, number, number]
@@ -127,6 +125,7 @@ export function ComponentMesh({
     select({ kind: 'component', id: component.id })
   }
 
+  if (component.visible === false) return null
   return (
     <mesh
       geometry={geometry}

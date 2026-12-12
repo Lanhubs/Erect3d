@@ -1,7 +1,7 @@
 import type { Database } from '../../db/connection'
 import { analysisOptions } from '../../contracts/analysis'
 import { jsonValue, parse } from '../../contracts/http'
-import { promptVersion } from '../ai/qwen'
+import { promptVersion } from '../ai/gemini'
 
 /**
  * The analysis a client can resume: the one made for this source and level, at the current

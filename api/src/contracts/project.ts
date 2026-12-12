@@ -1,4 +1,5 @@
 import { architecturalModelSchema } from './architecture'
+import { architecturalComponent } from './component'
 import { z } from 'zod'
 import type { Project } from '../../../client/src/domain/types'
 import { furnitureTypes } from '../../../client/src/furniture/types'
@@ -19,7 +20,7 @@ import {
 } from './elements'
 import { fence, roof, roofSection } from './roof-site'
 import { visionSchema } from './vision'
-import { featureReviewDecision } from './feature-inventory'
+import { projectFeatureDecisions } from './feature-decision'
 export type { Project, Building, Level, Point } from '../../../client/src/domain/types'
 
 export const furniture = z
@@ -69,6 +70,7 @@ export const level = z
     ramps: many(ramp).optional(),
     seatingSections: many(seating).optional(),
     details: many(detail).optional(),
+    components: many(architecturalComponent).optional(),
     stairGuides: many(stairGuide).optional(),
     furniture: many(furniture).optional(),
     sourceId: id.optional(),
@@ -169,32 +171,7 @@ export const projectSchema: z.ZodType<Project> = z
           .strict(),
       )
       .optional(),
-    featureDecisions: z
-      .array(
-        z
-          .object({
-            key: z.string().min(1).max(512),
-            sourceId: id,
-            featureId: id,
-            category: z.string().min(1).max(80),
-            subtype: z.string().max(120).optional(),
-            sourceBounds: z
-              .object({
-                x: z.number().min(0).max(1),
-                y: z.number().min(0).max(1),
-                width: z.number().min(0).max(1),
-                height: z.number().min(0).max(1),
-              })
-              .strict()
-              .optional(),
-            decision: featureReviewDecision.exclude(['defer']),
-            note: z.string().trim().min(1).max(1000).optional(),
-          })
-          .strict()
-          .refine((decision) => decision.decision !== 'modify' || Boolean(decision.note)),
-      )
-      .max(3000)
-      .optional(),
+    featureDecisions: projectFeatureDecisions.optional(),
     buildPlan: buildPlanSchema.optional(),
   })
   .strict()

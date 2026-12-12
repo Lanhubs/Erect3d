@@ -23,7 +23,18 @@ export function facadeOpenings(
   }
   const result: FacadeRect[] = []
   for (const wall of level.walls.filter((w) => system.wallIds!.includes(w.id))) {
-    for (const opening of [...level.doors, ...(level.passages || [])].filter((o) => o.wallId === wall.id)) {
+    const hosted = [
+      ...level.doors
+        .filter((opening) => opening.wallId === wall.id)
+        .map((opening) => ({ ...opening, bottom: 0, top: opening.height })),
+      ...(level.passages || [])
+        .filter((opening) => opening.wallId === wall.id)
+        .map((opening) => ({ ...opening, bottom: 0, top: opening.height })),
+      ...level.windows
+        .filter((opening) => opening.wallId === wall.id)
+        .map((opening) => ({ ...opening, bottom: opening.sill, top: opening.sill + opening.height })),
+    ]
+    for (const opening of hosted) {
       const start = atWall(wall, opening.offset),
         end = atWall(wall, opening.offset + opening.width)
       if (!curve && Math.abs((start.x - a.x) * dz - (start.z - a.z) * dx) / length > wall.thickness + 0.05)
@@ -31,7 +42,12 @@ export function facadeOpenings(
       const left = Math.min(along(start), along(end)),
         right = Math.max(along(start), along(end))
       if (right <= 0 || left >= 1) continue
-      result.push({ left: Math.max(0, left), right: Math.min(1, right), bottom: 0, top: opening.height })
+      result.push({
+        left: Math.max(0, left),
+        right: Math.min(1, right),
+        bottom: opening.bottom,
+        top: opening.top,
+      })
     }
   }
   return result

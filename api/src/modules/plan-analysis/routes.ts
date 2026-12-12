@@ -16,7 +16,7 @@ import { audit, emit } from '../audit/service'
 import { checksum } from '../../security/tokens'
 import { analysisPasses } from '../ai/passes'
 import { reviewModel } from './review-model'
-import { promptVersion } from '../ai/qwen'
+import { promptVersion } from '../ai/gemini'
 import { presentAnalysis } from './presentation'
 import { recentAnalysis } from './lookup'
 import { review } from './review-input'
@@ -147,7 +147,11 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
           return { revision: Number(row.accepted_revision), operationId: input.operationId }
         }
         if (row.status !== 'ready')
-          throw new ApiError(409, 'ANALYSIS_STATE', 'Only completed proposals can be accepted once')
+          throw new ApiError(
+            409,
+            'ANALYSIS_STATE',
+            `Only completed proposals can be ${action === 'preview' ? 'previewed' : 'accepted'}; this analysis is ${row.status}.`,
+          )
         const proposal = parse(intelligenceSchema, row.result.proposal),
           original = new Map(proposal.candidates.map((candidate) => [candidate.id, candidate]))
         for (const edit of input.edits) {
@@ -189,8 +193,8 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
             'The source or calibration changed; request fresh analysis',
           )
         }
-        if (action === 'preview' && current.revision !== input.baseRevision)
-          throw new ApiError(409, 'REVISION_CONFLICT', 'Sync the latest model before previewing')
+        // Preview is read-only. reviewModel performs the authoritative analysis-revision
+        // check, so a stale client baseRevision cannot hide an otherwise current proposal.
         const designs = input.designIds.map((id) =>
           requireValue(
             proposal.designs?.find((design) => design.id === id),
@@ -213,6 +217,13 @@ export function analysisRoutes(db: Database, config: Config, startRequested?: (i
           current.revision,
         )
         if (action === 'preview') return { ...compiled, revision: current.revision }
+        if (compiled.quality.status === 'blocked')
+          throw new ApiError(
+            422,
+            'MODEL_VALIDATION_FAILED',
+            compiled.quality.issues.find((issue) => issue.severity === 'error')?.message ||
+              'The proposed model has blocking validation issues.',
+          )
         const converted = persistProjectFeatureDecisions(compiled.document, row.result, input.featureReviews)
         const changes = compactDocumentChanges(current.document, converted)
         if (!changes.length || changes.length > 512)

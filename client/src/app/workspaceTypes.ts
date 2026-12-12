@@ -7,6 +7,7 @@ export type WorkspaceProps = {
   back: () => void
   onBackendAnalysis?: () => void
   reconstructing?: boolean
+  reconstructionStatus?: string
   statusContent?: ReactNode
   collaborate?: () => void
   assistant?: () => void

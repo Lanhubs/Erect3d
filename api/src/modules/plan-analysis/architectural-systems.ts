@@ -2,6 +2,7 @@ import { boundaryWallIds } from './system-wall-hosts'
 import type { AnalysisInput, Candidate, Intelligence } from '../../contracts/analysis'
 import type { Project } from '../../contracts/project'
 import type { BuildingSystem } from '../../../../client/src/domain/buildingSystems'
+import { articulationFootprintProfiles } from '../../../../client/src/domain/articulation'
 import { systemSchema } from '../../contracts/architecture'
 import { validateSystems } from '../../../../client/src/domain/systemValidation'
 import { imageToWorld } from './conversion'
@@ -165,7 +166,7 @@ export function applyArchitecturalSystems(
           )
         const thickness = p.thickness || 0.2
         const maxCanopyHeight =
-          level.autoRoof || level.roof ? Math.max(2.1, level.floorToFloorHeight - thickness - 0.15) : p.height
+          level.autoRoof || level.roof ? Math.max(2.1, (level.floorToFloorHeight ?? 3) - thickness - 0.15) : p.height
         system = {
           ...base,
           kind: requirement.kind,
@@ -174,7 +175,12 @@ export function applyArchitecturalSystems(
           material: requirement.material || 'concrete',
           side: requirement.side || 'left',
           path: points.slice(0, 2),
-          ...(points.length >= 3 ? { footprint: points } : {}),
+          // Platforms and deck/porch railings follow the traced polygon; every
+          // other detail is a linear source span and must not inherit a
+          // footprint that its profile cannot represent.
+          ...(points.length >= 3 && articulationFootprintProfiles.has(requirement.profile)
+            ? { footprint: points }
+            : {}),
           height: requirement.profile === 'canopy' ? Math.min(p.height, maxCanopyHeight) : p.height,
           depth: p.depth,
           thickness,
@@ -196,7 +202,7 @@ export function applyArchitecturalSystems(
       throw new ApiError(
         422,
         'ARCHITECTURE_INVALID',
-        `Review the architectural parameters for ${requirement.name}.`,
+        `Review the architectural parameters for ${requirement.name}: ${result.error.issues[0]?.path.join('.') || 'system'}: ${result.error.issues[0]?.message || 'invalid parameters'}`,
       )
     const entity = result.data
     if (entity.kind === 'core' || entity.kind === 'shaft' || entity.kind === 'curtain-wall') {

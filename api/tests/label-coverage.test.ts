@@ -75,6 +75,27 @@ test('titles, dimensions and site notes are accounted for without becoming rooms
     expect(labelCoverage(proposal).length).toBe(role === 'unreadable' ? 1 : 0)
   }
 })
+test('a mapped room label printed against its wall counts as located, while a distant room stays unmodeled', () => {
+  const proposal = source()
+  proposal.labelReadings = [
+    {
+      sourceId: 'label',
+      role: 'space',
+      reading: 'Scullery',
+      candidateIds: ['scullery'],
+      reason: 'Literal source label in enclosure',
+    },
+  ]
+  // The OCR box centre falls just outside the left wall, but the box touches
+  // the room it names, the way printed labels overlap a wall line.
+  proposal.sourceText!.items[0].bounds = { x: 0.02, y: 0.2, width: 0.1, height: 0.02 }
+  expect(labelCoverage(proposal)).toEqual([])
+  proposal.candidates[0].points = proposal.candidates[0].points.map((point) => ({
+    ...point,
+    x: point.x + 0.5,
+  }))
+  expect(labelCoverage(proposal)[0].code).toBe('SOURCE_SPACE_UNMODELED')
+})
 test('an ambiguous low-confidence fragment is reviewable uncertainty rather than proof of a missing room', () => {
   const proposal = source()
   proposal.sourceText!.items[0].text = 'ST'

@@ -13,24 +13,34 @@ export function rebuildImportedRoof(building: Building, level: Level) {
     building.roofSections?.some((section) => section.id === building.architecture!.roofSectionId)
   )
     return
+  const previous = (building.roofSections || []).filter(
+    (section) => section.levelId === level.id && generatedRoof(section),
+  )
   const retained = (building.roofSections || []).filter(
     (section) => section.levelId !== level.id || !generatedRoof(section),
   )
   // A reconstruction covers the whole envelope; the rooms alone would pull its eaves inside.
-  const envelope = level.slabs?.find((slab) => slab.autoFromWalls === false)?.polygon
-  const regions = roofRegions(envelope?.length ? [envelope] : level.rooms.map((room) => room.polygon))
+  // Use every explicit slab so wings and garages get their own roof regions.
+  const explicit = (level.slabs || [])
+    .filter((slab) => slab.autoFromWalls === false && slab.polygon.length >= 3)
+    .map((slab) => slab.polygon)
+  const regions = roofRegions(explicit.length ? explicit : level.rooms.map((room) => room.polygon))
   const roof = building.roof || level.roof || defaultRoof
   building.roofSections = [
     ...retained,
-    ...regions.map((region, index) => ({
-      id: uid('roof-section'),
-      name: regions.length === 1 ? 'Building roof' : `Building roof ${index + 1}`,
-      levelId: level.id,
-      ...region,
-      automatic: true,
-      followFootprint: true,
-      roof: { ...roof },
-    })),
+    ...regions.map((region, index) => {
+      const name = regions.length === 1 ? 'Building roof' : `Building roof ${index + 1}`
+      const existing = previous.find((section) => section.name === name) || previous[index]
+      return {
+        id: existing?.id || uid('roof-section'),
+        name,
+        levelId: level.id,
+        ...region,
+        automatic: true,
+        followFootprint: true,
+        roof: { ...roof },
+      }
+    }),
   ]
 }
 

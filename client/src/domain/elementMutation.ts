@@ -1,5 +1,5 @@
 import { mutateSystem } from './systemEditing'
-import type { Building, Point, Selection, ArchitecturalComponent, ComponentKind } from './types'
+import type { Building, Point, Selection, ArchitecturalComponent, ComponentKind, Stair, Wall } from './types'
 import { selectedElement, pointsCenter, type ElementChange } from './elementGeometry'
 import { nearestWallOffset, wallWithEndpoint } from '../geometry/math'
 import { updateFenceBoundary } from '../geometry/site'
@@ -25,12 +25,35 @@ const componentKinds: ComponentKind[] = [
   'retaining-wall',
 ]
 
-function isArchitecturalComponent(element: any): element is ArchitecturalComponent {
+function isArchitecturalComponent(element: unknown): element is ArchitecturalComponent {
   return (
-    element &&
     typeof element === 'object' &&
+    element !== null &&
     'kind' in element &&
-    componentKinds.includes(element.kind as ComponentKind)
+    typeof element.kind === 'string' &&
+    componentKinds.some((kind) => kind === element.kind)
+  )
+}
+
+function isStair(element: unknown): element is Stair {
+  return (
+    typeof element === 'object' &&
+    element !== null &&
+    'fromLevelId' in element &&
+    'direction' in element &&
+    typeof element.direction === 'number'
+  )
+}
+
+function isWall(element: unknown): element is Wall {
+  return (
+    typeof element === 'object' &&
+    element !== null &&
+    'start' in element &&
+    'end' in element &&
+    'thickness' in element &&
+    'height' in element &&
+    !('levelId' in element)
   )
 }
 
@@ -86,7 +109,7 @@ export function mutateElement(
     }
     return null
   }
-  if (selection.kind === 'stair' && 'fromLevelId' in element) {
+  if (selection.kind === 'stair' && isStair(element)) {
     if (change.vertex || change.height)
       return 'Use stair dimensions to change the flight; floor elevations determine its rise.'
     return updateStair(project, element.id, {
@@ -126,48 +149,50 @@ export function mutateElement(
             })
         })
     } else if ('thickness' in element && change.height) element.thickness += change.height
-  } else if ('position' in element) {
+  } else if ('position' in element && element.position) {
     element.position = change.vertex?.point || map(element.position)
     element.width *= scale
-    element.depth *= scale
-    if ('diameter' in element) element.diameter *= scale
+    element.depth = (element.depth ?? 1) * scale
+    if ('diameter' in element && element.diameter !== undefined) element.diameter *= scale
     element.rotation = (element.rotation || 0) + (change.rotate || 0)
     if (change.height) element.height += change.height
-    if ('levelId' in element) element.roomId = furnitureIssues(element, level, building.levels).roomId
+    if (selection.kind === 'furniture' && 'assetId' in element)
+      element.roomId = furnitureIssues(element, level, building.levels).roomId
   } else if (selection.kind === 'component' && isArchitecturalComponent(element)) {
     // Handle architectural components - they can have position or start/end
     if (element.position) {
       element.position = change.vertex?.point || map(element.position)
       element.width = (element.width ?? 1) * scale
       element.depth = (element.depth ?? 1) * scale
-      if (element.diameter) element.diameter *= scale
+      if (element.diameter !== undefined) element.diameter *= scale
       element.rotation = (element.rotation || 0) + (change.rotate || 0)
       if (change.height) element.height = (element.height ?? 1) + change.height
     } else if (element.start && element.end) {
       element.start = mapped[0]
       element.end = mapped[1]
       if ('width' in element) element.width *= scale
-      if ('depth' in element) element.depth *= scale
+      if ('depth' in element) element.depth = (element.depth ?? 1) * scale
       if (change.height) {
         if ('height' in element) element.height += change.height
       }
     }
   } else if ('start' in element && 'end' in element) {
-    if (selection.kind === 'wall' && 'thickness' in element && 'height' in element) {
+    if (selection.kind === 'wall' && isWall(element)) {
+      const curve = element.curve
       const proposed = change.vertex
         ? wallWithEndpoint(element, change.vertex.index === 0 ? 'start' : 'end', change.vertex.point)
         : {
             ...element,
             start: mapped[0],
             end: mapped[1],
-            ...(element.curve
+            ...(curve
               ? {
                   curve: {
-                    ...element.curve,
-                    center: map(element.curve.center),
-                    radius: element.curve.radius * scale,
-                    startAngle: element.curve.startAngle + angle,
-                    endAngle: element.curve.endAngle + angle,
+                    ...curve,
+                    center: map(curve.center),
+                    radius: curve.radius * scale,
+                    startAngle: curve.startAngle + angle,
+                    endAngle: curve.endAngle + angle,
                   },
                 }
               : {}),
@@ -176,7 +201,8 @@ export function mutateElement(
       // Keep shared corners, room footprints and fitted floor/roof boundaries attached to the edited wall.
       const follow = (point: Point) => {
         const index = points.findIndex((old) => Math.hypot(point.x - old.x, point.z - old.z) < 0.015)
-        return index < 0 ? point : { ...[element.start, element.end][index] }
+        const endpoint = index === 0 ? element.start : index === 1 ? element.end : undefined
+        return endpoint ? { ...endpoint } : point
       }
       level.walls
         .filter((wall) => wall.id !== element.id && !wall.curve)
@@ -201,7 +227,7 @@ export function mutateElement(
       element.end = mapped[1]
     }
     if ('width' in element) element.width *= scale
-    if ('depth' in element) element.depth *= scale
+    if ('depth' in element) element.depth = (element.depth ?? 1) * scale
     if ('outward' in element) element.outward = map(element.outward)
     if (change.height) {
       if ('height' in element) element.height += change.height

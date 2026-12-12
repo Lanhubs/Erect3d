@@ -28,8 +28,23 @@ const schema = z
     STORAGE_ROOT: optionalText,
     STORAGE_SIGNING_KEY: optionalText,
     DXF_TO_DWG_CONVERTER_PATH: optionalText,
+    DWG_CONVERTER_PATH: optionalText,
     CAD_MAX_BYTES: z.coerce.number().int().min(1_048_576).max(67_108_864).default(33_554_432),
     CAD_CONVERT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
+    CAD_MAX_ENTITIES: z.coerce.number().int().min(1_000).max(1_000_000).default(200_000),
+    PDF_OPTIMIZER_PATH: optionalText,
+    ASSET_OPTIMIZE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+    // The active interpreter is an explicit deployment choice. A provider key
+    // being present must never switch providers on its own.
+    AI_PROVIDER: z.enum(['gemini', 'qwen', 'kimi']).default('gemini'),
+    GEMINI_API_KEY: optionalText,
+    GEMINI_MODEL: z.string().default('gemini-4-argon'),
+    MOONSHOT_API_KEY: optionalText,
+    KIMI_BASE_URL: z.string().default('https://api.moonshot.ai/v1'),
+    KIMI_MODEL: z.string().default('kimi-k3.1-pro'),
+    KIMI_MODEL_BASIC: optionalText,
+    // Kimi K3 always reasons; low effort is sufficient for structured extraction.
+    KIMI_REASONING_EFFORT: z.enum(['low', 'high', 'max']).default('low'),
     DASHSCOPE_API_KEY: optionalText,
     DASHSCOPE_BASE_URL: optionalText,
     QWEN_MODEL: z.string().default('qwen3.8-max'),

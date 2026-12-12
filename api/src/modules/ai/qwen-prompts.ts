@@ -1,7 +1,7 @@
 import { architecturalWireInstructions } from './architectural-wire'
 import { buildingInstructions } from './building-instructions'
 
-export const promptVersion = 1
+export const promptVersion = 2
 
 /** System prompt for Qwen 3.8 Max - demands realistic, compact, single-layer architecture */
 export const systemPrompt = `${architecturalWireInstructions}
@@ -15,7 +15,7 @@ RULES:
 • COMPACT FOOTPRINT - actual house envelope including concave setbacks
 • NO REDUNDANCY - each element appears exactly once
 - REALISTIC HEIGHTS - 2.4-2.8m residential unless dimensioned otherwise
-- THICKNESS is fraction of image width (0.01-0.15), never absolute pixels
+- THICKNESS is fraction of image width (0.01-0.1), never absolute pixels
 - normalized x/y coordinates, origin top-left
 - Output coordinatesVersion=1, coordinateSystem="normalized-image-top-left" and needsReview=true on every proposal
 - COORDINATE FORMAT: Every point must be a pair [x, y] with exactly two numbers. Never output [0.56] or any single-number array. If only one coordinate is known, derive the other from neighboring geometry or omit the point.

@@ -45,6 +45,31 @@ test('detaching one floor preserves links, reassigns identities and leaves the i
   expect(() => validateGeometry(project)).not.toThrow()
   expect(() => detachTypicalFloor(input, building.id, group.id, 200)).toThrow()
 })
+test('a deck railing footprint is a valid perimeter detail while a linear profile stays a two-point span', () => {
+  const building = towerValidationSample().buildings[0],
+    level = building.levels[0],
+    railing = createSystem('articulation', level)
+  if (railing.kind !== 'articulation') throw new Error('Wrong fixture')
+  railing.profile = 'railing'
+  railing.footprint = [
+    { x: 10, z: 10 },
+    { x: 14, z: 10 },
+    { x: 14, z: 13 },
+    { x: 10, z: 13 },
+  ]
+  building.systems!.systems.push(railing)
+  expect(validateSystems(building)).toEqual([])
+  const cladding = createSystem('articulation', level)
+  if (cladding.kind !== 'articulation') throw new Error('Wrong fixture')
+  cladding.profile = 'cladding'
+  cladding.footprint = structuredClone(railing.footprint)
+  building.systems!.systems.push(cladding)
+  expect(
+    validateSystems(building).some((issue) =>
+      issue.startsWith(`${cladding.name}: this detail uses its source span;`),
+    ),
+  ).toBe(true)
+})
 test('curtain walls retain semantic curves and compile finite geometry without rectangularizing the source', () => {
   const project = towerValidationSample(),
     facade = createSystem('curtain-wall', project.buildings[0].levels[0])

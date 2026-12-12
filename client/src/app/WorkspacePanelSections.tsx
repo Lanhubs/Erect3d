@@ -33,6 +33,7 @@ export function WorkspacePanelSections({
   planSource,
   project,
   reconstructing,
+  reconstructionStatus,
   reviewView,
   reuseGroundScale,
   selectEntity,
@@ -68,6 +69,7 @@ export function WorkspacePanelSections({
   planSource: ReturnType<typeof usePlanSource>
   project: Project
   reconstructing: boolean
+  reconstructionStatus?: string
   reviewView: ReviewView
   reuseGroundScale: () => void
   selectEntity: (next: Selection) => void
@@ -119,6 +121,7 @@ export function WorkspacePanelSections({
         planSource={planSource}
         project={project}
         reconstructing={reconstructing}
+        reconstructionStatus={reconstructionStatus}
         reviewView={reviewView}
         reuseGroundScale={reuseGroundScale}
         selectedDetection={selectedDetection}

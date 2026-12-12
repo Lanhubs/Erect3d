@@ -188,9 +188,9 @@ export function ProposalReview({
             onRendered={featureInventory.onRendered}
             serverOnly={backend}
             autoOpen={!autoApply || Boolean(reconstructionAdvice(analysis))}
-            acceptedModel={backend && analysis?.status === 'accepted' ? project : undefined}
+            acceptedModel={analysis?.status === 'accepted' ? project : undefined}
             serverRequest={
-              backend && analysis?.status === 'ready'
+              analysis?.status === 'ready'
                 ? {
                     analysisId,
                     baseRevision: record.base.revision,

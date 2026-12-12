@@ -36,7 +36,6 @@ export function harness(
     NODE_ENV: 'test',
     ALLOWED_ORIGINS: origin,
     SNAPSHOT_INTERVAL: 2,
-    ...(overrides.ai ? { GEMINI_API_KEY: 'fake-test-key' } : {}),
     ...(overrides.config || {}),
   })
   const services = createServices(config, overrides),

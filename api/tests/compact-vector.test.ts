@@ -97,13 +97,14 @@ test('an opening names its host by vector id or by measured reference', () => {
   expect(hosts.has('cv_edge_1')).toBe(true)
 })
 
-test('an opening that names a host nobody drew is refused', () => {
-  expect(() =>
-    expandReconstruction(
-      reading({ openings: [{ id: 'op_1', points: [[0.5, 0.4]], kind: 'door', wallRef: 9 }] }),
-      measurements,
-    ),
-  ).toThrow(/Unknown opening host reference/)
+test('an opening that names a host nobody drew remains unresolved without deleting valid walls', () => {
+  const expanded = expandReconstruction(
+    reading({ openings: [{ id: 'op_1', points: [[0.5, 0.4]], kind: 'door', wallRef: 9 }] }),
+    measurements,
+  )
+  expect(expanded.candidates.some((candidate) => candidate.kind === 'wall')).toBe(true)
+  expect(expanded.candidates.find((candidate) => candidate.id === 'op_1')?.wallId).toBeUndefined()
+  expect(expanded.warnings.join(' ')).toContain('unresolved host-wall reference')
 })
 
 test('every open question the drawing left reaches the understanding', () => {

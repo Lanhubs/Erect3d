@@ -5,4 +5,4 @@ export interface GuideProvider {
   narrate(model: string, payload: GuidePayload, signal: AbortSignal): Promise<GuideReply>
 }
 
-export type { QwenProvider } from '../ai/qwen'
+export type { GeminiProvider } from '../ai/gemini'

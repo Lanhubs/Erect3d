@@ -42,7 +42,7 @@ const RoofSectionModel = memo(function RoofSectionModel({
           footprint={section.footprint}
           voids={section.voids}
           closureRings={roofClosureRings(section, supportLevel)}
-          downpipeBottom={-supportLevel.elevation}
+          downpipeBottom={0}
           issueId={`roof:${section.id}`}
         />
       )}

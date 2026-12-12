@@ -18,3 +18,13 @@ coverage/
 
 # Bun is the only package manager used here; an npm lockfile would be stale noise.
 package-lock.json
+
+# TypeScript build output (keeps dist/compiled JS out of the repo)
+api/dist/
+client/dist/
+**/*.js
+**/*.d.ts
+**/*.map
+
+# Local verification output can include private source-plan rasters and credentials.
+.local/

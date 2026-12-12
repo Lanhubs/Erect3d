@@ -11,6 +11,7 @@ export function connectStairGuide(
   targetId: string,
   form: Stair['form'],
   reverse: boolean,
+  stairId?: string,
 ) {
   const levels = project.buildings[0].levels,
     from = levels.find((level) => level.id === levelId),
@@ -31,7 +32,7 @@ export function connectStairGuide(
     ? { x: (x1 + x2) / 2, z: reverse ? z2 : z1 }
     : { x: reverse ? x2 : x1, z: (z1 + z2) / 2 }
   const stair: Stair = {
-    id: uid('stair'),
+    id: stairId || uid('stair'),
     guideId,
     fromLevelId: from.id,
     toLevelId: to.id,

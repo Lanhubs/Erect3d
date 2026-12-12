@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { fixtureProject } from '../src/domain/fixture'
 import { defaultRoof } from '../src/domain/types'
-import type { AnalysisInput, Candidate, Intelligence } from '../../api/src/contracts/analysis'
+import type { AnalysisInput, Intelligence } from '../../api/src/contracts/analysis'
 import { convertProposal, imageToWorld } from '../src/intelligence/convertProposal'
 import { modelContext } from '../src/intelligence/modelContext'
 import { confirmManualChanges } from '../src/intelligence/provenance'
@@ -63,13 +63,13 @@ test('corrections update one hosted door while preserving its veranda and finish
     [{ ...candidate, id: 'door-correction', doorStyle: 'double' }],
     { width: 1000, height: 700 },
   )
-  const updated = result.buildings[0].levels[0].doors.find((item) => item.id === door.id)!
+  const updated = result.document.buildings[0].levels[0].doors.find((item) => item.id === door.id)!
   expect(updated.style).toBe('double')
   expect(updated.material).toBe('timber')
   expect(updated.veranda).toEqual(door.veranda)
-  expect(result.buildings[0].levels[0].doors).toHaveLength(level.doors.length)
+  expect(result.document.buildings[0].levels[0].doors).toHaveLength(level.doors.length)
   expect(project).toEqual(before)
-  expect(result.buildings[0].roof).toEqual(project.buildings[0].roof)
+  expect(result.document.buildings[0].roof).toEqual(project.buildings[0].roof)
 })
 test('unchanged detections are discarded and new openings keep an existing host after alias reconciliation', () => {
   const { project, level, input } = setup(),
@@ -170,7 +170,7 @@ test('removal preview cannot orphan hosted openings, mutate the original or sile
     .filter((item) => item.wallId === wall.targetId)
     .map((item) => ({ ...item, action: 'remove' as const }))
   const after = convertProposal(project, input, 'review', [removed, ...hosted], { width: 1000, height: 700 })
-    .buildings[0].levels[0]
+    .document.buildings[0].levels[0]
   expect(after.walls).toHaveLength(level.walls.length - 1)
   expect(after.windows).toHaveLength(
     level.windows.length - hosted.filter((item) => item.kind === 'window').length,

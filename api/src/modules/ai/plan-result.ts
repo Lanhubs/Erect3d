@@ -1,4 +1,4 @@
-import { intelligenceSchema } from '../../contracts/analysis'
+import { candidateSchema, intelligenceSchema } from '../../contracts/analysis'
 import { ProviderFailure } from './provider'
 import { assertBuildingScope } from './building-scope'
 import { anchorRoomScale } from '../plan-analysis/room-scale'
@@ -7,6 +7,66 @@ import { validateArchitecturalInterpretation } from './architectural-interpretat
 import { assertInventoryCoverage, assertPreGenerationInventory } from './source-feature-inventory'
 import type { Candidate, Intelligence } from '../../contracts/analysis'
 import type { SourceText } from '../../contracts/source-text'
+
+const optionalKeys = [
+  'sourceText',
+  'labelReadings',
+  'architecturalRequirements',
+  'architecturalFeatures',
+  'sourceFeatureInventory',
+  'sourceAuditFindings',
+  'vision',
+  'understanding',
+  'dispositions',
+  'designs',
+] as const
+
+function salvagePlan(value: unknown, issues: string[]): Intelligence {
+  if (!value || typeof value !== 'object')
+    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, issues)
+  const record = value as Record<string, unknown>
+  if ('candidates' in record && !Array.isArray(record.candidates))
+    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, issues)
+  if (
+    !['candidates', 'understanding', 'architecturalFeatures', 'sourceFeatureInventory', 'labelReadings', 'architecturalRequirements', 'dispositions'].some(
+      (key) => key in record,
+    )
+  )
+    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, issues)
+  const rawCandidates = Array.isArray(record.candidates) ? record.candidates : [],
+    byId = new Map<string, Candidate>()
+  for (const raw of rawCandidates) {
+    const parsed = candidateSchema.safeParse(raw)
+    if (parsed.success) byId.set(parsed.data.id, parsed.data)
+  }
+  const candidates = [...byId.values()]
+  if (rawCandidates.length > 0 && candidates.length === 0)
+    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, issues)
+  if (candidates.length > 2000) throw new ProviderFailure('AI_TOO_MANY_CANDIDATES', false)
+
+  const warnings = Array.isArray(record.warnings)
+    ? record.warnings.filter((item): item is string => typeof item === 'string').slice(0, 99)
+    : []
+  warnings.push('Some AI output required schema correction; review the retained geometry before approval.')
+  const salvaged: Record<string, unknown> = {
+    coordinatesVersion: 1,
+    coordinateSystem: 'normalized-image-top-left',
+    candidates,
+    warnings,
+  }
+  // Optional metadata is validated independently. A bad label, roof, or feature
+  // inventory must never delete otherwise valid structural candidates.
+  for (const key of optionalKeys) {
+    if (record[key] === undefined) continue
+    const schema = intelligenceSchema.shape[key]
+    const parsed = schema.safeParse(record[key])
+    if (parsed.success) salvaged[key] = parsed.data
+  }
+  const result = intelligenceSchema.safeParse(salvaged)
+  if (!result.success)
+    throw new ProviderFailure('AI_SCHEMA_MISMATCH', false, undefined, issues)
+  return result.data
+}
 
 export function validatedPlanResult(
   value: unknown,
@@ -25,25 +85,12 @@ export function validatedPlanResult(
       ? { ...value, labelReadings: canonicalLabelReadings(value.labelReadings) }
       : value
   const result = intelligenceSchema.safeParse(candidate)
-  if (!result.success) {
-    const issues = result.error.issues.slice(0, 20).map((issue) => `${issue.path.join('.')}: ${issue.code}`)
-    console.log('[qwen] plan-result schema coercion fallback', { schemaIssues: issues })
-    // Return a degraded but reviewable Intelligence shape instead of throwing
-    return {
-      coordinatesVersion: 1,
-      coordinateSystem: 'normalized-image-top-left',
-      candidates: [] as Intelligence['candidates'],
-      warnings: ['AI reconstruction required schema coercion — review all geometry before approval.'],
-      understanding: {
-        buildingType: 'residential',
-        footprint: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
-        conventions: [],
-        circulation: [],
-        uncertainties: ['Schema validation failed — minimal result returned for review.'],
-      },
-    } as unknown as Intelligence
-  }
-  const parsed = result.data
+  const parsed = result.success
+    ? result.data
+    : salvagePlan(
+        candidate,
+        result.error.issues.slice(0, 20).map((issue) => `${issue.path.join('.')}: ${issue.code}`),
+      )
   if (parsed.sourceFeatureInventory) {
     parsed.sourceFeatureInventory = validateArchitecturalInterpretation(
       parsed.sourceFeatureInventory,

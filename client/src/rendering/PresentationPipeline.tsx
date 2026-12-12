@@ -33,7 +33,7 @@ export function PresentationPipeline({
     renderCallback = useRef(onRendered)
   failure.current = onFailure
   renderCallback.current = onRendered
-  const stop = useCallback((error: unknown) => {
+  const stop = useCallback((_error: unknown) => {
     if (failed.current) return
     failed.current = true
     dispose.current()
