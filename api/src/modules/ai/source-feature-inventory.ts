@@ -1,5 +1,4 @@
 import type { ArchitecturalFeature } from '../../contracts/architectural-feature'
-import { ProviderFailure } from './provider'
 
 export function compactSourceFeatureInventory(features?: ArchitecturalFeature[]) {
   return features?.map((feature) => ({
@@ -44,7 +43,7 @@ export function assertPreGenerationInventory(features: ArchitecturalFeature[]) {
   )
   if (invalid)
     console.log(
-      '[qwen] source inventory coercion fallback',
+      '[gemini] source inventory coercion fallback',
       `${invalid.id}: source inventory must precede and remain independent of model generation`,
     )
 }
@@ -58,12 +57,12 @@ export function assertInventoryCoverage(
     unassessed = interpreted.find((feature) => feature.modelCoverage === 'not-assessed')
   if (unassessed)
     console.log(
-      '[qwen] inventory coverage coercion fallback',
+      '[gemini] inventory coverage coercion fallback',
       `${unassessed.id}: final model coverage must be assessed after generation`,
     )
   if (missing.length)
     console.log(
-      '[qwen] inventory coverage coercion fallback',
+      '[gemini] inventory coverage coercion fallback',
       `architecturalFeatures: omitted source inventory features ${missing.slice(0, 20).join(', ')}`,
     )
 }

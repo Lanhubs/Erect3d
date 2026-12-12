@@ -206,7 +206,7 @@ export async function analyze(
     ])
     const detail = pass.startsWith('detail-') ? details?.[Number(pass.split('-')[1]) - 1] : undefined
     let response: IntelligenceResult, proposal: Intelligence
-    console.log('[qwen] interpret START', pass)
+    console.log('[gemini] interpret START', pass)
     try {
       response = await provider.interpret(
         {
@@ -245,7 +245,7 @@ export async function analyze(
           purpose: input.options.purpose,
           engine: input.options.engine,
           document,
-          // Qwen3 thinking mode stalls the compatible-mode endpoint stream.
+          // Gemini thinking mode stalls the compatible-mode endpoint stream.
           // Disable thinking on every pass so responses complete reliably.
           enable_thinking: false,
           // Direct reconstruction needs native detail evidence as well as the
@@ -260,7 +260,7 @@ export async function analyze(
         timeout,
       )
       proposal = parse(intelligenceSchema, response.proposal)
-      console.log('[qwen] interpret OK', pass, 'candidates:', response.proposal.candidates?.length, 'usage:', JSON.stringify(response.usage))
+      console.log('[gemini] interpret OK', pass, 'candidates:', response.proposal.candidates?.length, 'usage:', JSON.stringify(response.usage))
       if (clearCandidates) {
         proposal.candidates = []
         proposal.dispositions = []
@@ -309,11 +309,11 @@ export async function analyze(
         VALUES (${job.id},${pass},${proposal}::jsonb,${response.usage || {}}::jsonb) ON CONFLICT DO NOTHING`
       await tx`UPDATE ai_calls SET usage=${response.usage || {}}::jsonb WHERE id=${callId}`
     })
-    console.log('[qwen] pass saved', pass, 'proposals:', proposals.length)
+    console.log('[gemini] pass saved', pass, 'proposals:', proposals.length)
     proposals.push(auditing ? guardMeasurementAudit(proposal, measured, auditBaseline) : proposal)
   }
   const effective = reconstructionScale(input, proposals[0], asset.metadata.width, asset.metadata.height)
-  console.log('[qwen] before buildFinalProposal', proposals.length, 'proposals')
+  console.log('[gemini] before buildFinalProposal', proposals.length, 'proposals')
   let proposal = await buildFinalProposal({
     input,
     proposals,
@@ -374,7 +374,7 @@ export async function analyze(
       },
       signal,
     )
-    console.log('[qwen] validatedReconstruction OK', validated.proposal.candidates?.length)
+    console.log('[gemini] validatedReconstruction OK', validated.proposal.candidates?.length)
     proposal = validated.proposal
     quality = validated.quality
     fidelity = validated.fidelity
@@ -439,12 +439,12 @@ export async function analyze(
       reusedPasses: reused,
     },
   }
-  console.log('[qwen] before final db.save', job.id)
+  console.log('[gemini] before final db.save', job.id)
   await db.begin(async (tx) => {
     await assertLease(tx, job)
     await tx`UPDATE analyses SET result=${result}::jsonb,status='ready' WHERE id=${job.id} AND status='pending'`
     await emit(tx, job.project_id, 'analysis.ready', { analysisId: job.id })
   })
-  console.log('[qwen] analysis complete', job.id)
+  console.log('[gemini] analysis complete', job.id)
   return { analysisId: job.id, candidateCount: proposal.candidates.length }
 }

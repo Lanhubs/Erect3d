@@ -53,7 +53,7 @@ test('paired sources supply explicit floor identity without copying a layout or 
     height: 736,
     candidates: [],
     pass: 'reconstruct-model',
-    model: 'qwen3.8-max',
+    model: 'gemini-2.5-pro',
   }
   await provider.interpret(input, AbortSignal.timeout(1000))
   expect(seen?.levelContext).toEqual(context)
@@ -62,11 +62,11 @@ test('paired sources supply explicit floor identity without copying a layout or 
   expect(project).toEqual(before)
   expect(reconstructionLevelContext(project, 'missing')).toBeUndefined()
 })
-test('Qwen 3.8 Max reconstruction keeps its full budget; other plans use bounded repair output', () => {
-  expect(planGeneration('qwen3.8-max', 'reconstruct-model')).toMatchObject({ maxOutputTokens: 32768 })
-  expect(planGeneration('qwen3.8-max', 'validated-model-repair').maxOutputTokens).toBe(32768)
-  expect(planGeneration('qwen3.8-flash', 'validated-model-repair').maxOutputTokens).toBe(16000)
-  expect(planGeneration('qwen3.8-flash', 'reconstruct-model').temperature).toBe(0)
+test('Gemini reconstruction keeps its full budget; other plans use bounded repair output', () => {
+  expect(planGeneration('gemini-2.5-pro', 'reconstruct-model')).toMatchObject({ maxOutputTokens: 65536 })
+  expect(planGeneration('gemini-2.5-pro', 'validated-model-repair').maxOutputTokens).toBe(65536)
+  expect(planGeneration('kimi-k3.1-pro', 'validated-model-repair').maxOutputTokens).toBe(16000)
+  expect(planGeneration('kimi-k3.1-pro', 'reconstruct-model').temperature).toBe(0)
 })
 test('an upper open-to-below space cuts only its slab and preserves the lower floor, roof and floor-relative balcony', () => {
   const { project, building, upper, lower } = paired()

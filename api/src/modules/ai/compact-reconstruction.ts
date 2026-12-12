@@ -177,7 +177,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
   try {
     parsed = typeof value === 'string' ? JSON.parse(value) : value
   } catch {
-    console.log('[AI_SCHEMA_MISMATCH] Raw Qwen response (invalid JSON):', value)
+    console.log('[AI_SCHEMA_MISMATCH] Raw Gemini response (invalid JSON):', value)
     throw new ProviderFailure('AI_INVALID_JSON', false, undefined, ['Response is not valid JSON'])
   }
 
@@ -189,7 +189,7 @@ export function expandReconstruction(value: unknown, measurements: Candidate[] =
   // This preserves vectorRefs, boundaries, walls, columns, stairs, rooms, fixtures,
   // openings, windows, detailRefs, labelReadings, warnings, footprint, buildingType,
   // conventions, circulation, ambiguities, levelHeights, roof, scale, vision,
-  // architecturalRequirements and every other field Qwen may return.
+  // architecturalRequirements and every other field the provider may return.
   const parsedResult: any = { ...p }
   const numericRefs = (value: unknown) =>
     coerceArray(value)

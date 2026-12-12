@@ -6,7 +6,6 @@ import { RateLimiter } from '../security/rate-limit'
 import { Metrics } from '../middleware/observability'
 import { Hub } from '../realtime/hub'
 import { GeminiProvider } from '../modules/ai/gemini'
-import { QwenProvider } from '../modules/ai/qwen'
 import type { PlanIntelligenceProvider } from '../modules/ai/provider'
 import { Readiness } from '../middleware/readiness'
 import type { TelemetrySink } from '../middleware/telemetry'
@@ -39,16 +38,10 @@ export function createServices(
   const aiConfigured =
     config.AI_PROVIDER === 'kimi'
       ? Boolean(config.MOONSHOT_API_KEY)
-      : config.AI_PROVIDER === 'qwen'
-        ? Boolean(config.DASHSCOPE_API_KEY)
-        : Boolean(config.GEMINI_API_KEY)
+      : Boolean(config.GEMINI_API_KEY)
   const provider =
     overrides.provider ||
-    (aiConfigured
-      ? config.AI_PROVIDER === 'gemini'
-        ? new GeminiProvider()
-        : new QwenProvider()
-      : undefined)
+    (aiConfigured ? new GeminiProvider() : undefined)
   const editingProvider =
     overrides.editingProvider ||
     (aiConfigured

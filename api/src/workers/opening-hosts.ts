@@ -9,7 +9,7 @@ const OPENING_KINDS = ['door', 'window', 'passage']
 /**
  * Source-driven opening normalization.
  *
- * Qwen frequently returns door swing leaves perpendicular to (or offset from) the
+ * The provider frequently returns door swing leaves perpendicular to (or offset from) the
  * host wall, or invents openings where the source only shows a window. This pass
  * keeps openings whose endpoints are anchored to a real host wall, snaps them to
  * the nearest source gap, and demotes floating swing leaves (no endpoint on the
@@ -40,7 +40,7 @@ export async function normalizeSourceOpenings(
 
   // ---- Existing openings: anchor to source gaps or demote unsupported leaves ----
   //
-  // Qwen often returns door swing leaves perpendicular to (or offset from) the host
+  // The provider often returns door swing leaves perpendicular to (or offset from) the host
   // wall, or invents openings where the source only shows a window. A real opening
   // has at least one endpoint ON the host wall along the gap. Floating leaves (no
   // endpoint on the wall) are demoted to reviewable evidence instead of erected.
@@ -126,7 +126,7 @@ export async function normalizeSourceOpenings(
       continue
     }
 
-    // Anchored but no nearby source gap: keep Qwen's geometry on the wall for
+    // Anchored but no nearby source gap: keep the provider's geometry on the wall for
     // review, unless it is a low-confidence / inferred insertion (e.g. a repair
     // pass invented a door the source does not show).
     const hasSourceGap = Boolean(nearest && nearest.dist <= 0.12)

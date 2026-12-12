@@ -10,8 +10,8 @@ import { referenceFloorPlanReports } from '../src/workers/reference-floor-plan-r
 import { referenceFloorPlanOverlay } from '../src/workers/reference-floor-plan-overlay'
 import { runReferenceFloorPlanAnalysis } from '../src/workers/reference-floor-plan-live-run'
 
-if (process.env.LIVE_QWEN_CONFIRM !== 'yes')
-  throw new Error('Set LIVE_QWEN_CONFIRM=yes after explicitly approving the live reference-plan analysis.')
+if (process.env.LIVE_GEMINI_CONFIRM !== 'yes')
+  throw new Error('Set LIVE_GEMINI_CONFIRM=yes after explicitly approving the live reference-plan analysis.')
 const config = readConfig({
   ...process.env,
   DATABASE_URL: process.env.DATABASE_URL || 'postgres://localhost:5432/erect3d_test',
@@ -84,7 +84,7 @@ const output: Record<string, unknown> = {
   },
   'generated-model.json': generatedModel,
   'final-corrected-model.json': correctedModel,
-  'live-analysis.json': { model: config.QWEN_MODEL, passes: analysis.proposals },
+  'live-analysis.json': { model: config.GEMINI_MODEL, passes: analysis.proposals },
 }
 await mkdir(outputPath, { recursive: true })
 const artifacts: Record<string, string> = {}
@@ -99,7 +99,7 @@ await writeFile(
     {
       source: { path: reports.inventory.source.path, sha256: sourceSha256 },
       originalPlanPath: reports.inventory.source.path,
-      externalProcessing: { provider: 'configured Qwen', model: config.QWEN_MODEL },
+      externalProcessing: { provider: 'configured Gemini', model: config.GEMINI_MODEL },
       artifacts,
     },
     null,

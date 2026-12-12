@@ -28,7 +28,7 @@ export async function requestAnalysis(
   key: string | undefined,
   requestId: string,
 ) {
-  if (!config.DASHSCOPE_API_KEY)
+  if (!config.GEMINI_API_KEY)
     throw new ApiError(503, 'AI_UNAVAILABLE', 'Cloud interpretation has not been configured')
   if (input.options.purpose === 'rebuild' && input.options.engine !== 'backend')
     throw new ApiError(422, 'FULL_SOURCE_REQUIRED', 'Reconstruct a complete floor with the backend engine')

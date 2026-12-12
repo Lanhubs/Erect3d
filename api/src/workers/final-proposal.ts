@@ -84,11 +84,11 @@ export async function buildFinalProposal({
       }
     }
     // ---- Source-driven opening normalization ---------------------------------
-    // Qwen frequently returns door swing leaves perpendicular to (or offset from)
+    // The provider frequently returns door swing leaves perpendicular to (or offset from)
     // the host wall, picks the wrong parallel host, or invents openings where the
     // source only shows a window. This pass re-anchors every opening to a real
     // source gap, demotes unsupported ones to reviewable evidence, and restores
-    // doors that Qwen missed entirely.
+    // doors that the interpretation missed entirely.
     if (backend && rebuilding) {
       proposal = await normalizeSourceOpenings(
         proposal,
@@ -100,7 +100,7 @@ export async function buildFinalProposal({
     }
 
     // ---- Derive bathroom rooms from the architectural boundaries -------------
-    // Qwen returned bdy_bath1/bdy_bath2 as massing boundaries but no bathroom
+    // The provider returned bdy_bath1/bdy_bath2 as massing boundaries but no bathroom
     // rooms, so toilets ended up outside any derived room (UNASSIGNED_ENCLOSURE,
     // ROOM_NO_ACCESS). Promote each bathroom boundary to a room candidate.
     if (backend && rebuilding) {
@@ -161,7 +161,7 @@ export async function buildFinalProposal({
           asset.metadata.width,
           asset.metadata.height,
           AbortSignal.timeout(90000),
-          model || 'qwen3.8-max',
+          model || 'gemini-2.5-pro',
           { metresPerPixel },
         )
         if (audit.candidates.length) {

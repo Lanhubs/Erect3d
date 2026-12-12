@@ -6,11 +6,10 @@
  * every reconstruction to a different interpreter.
  */
 export type AiModelConfig = {
-  AI_PROVIDER?: 'gemini' | 'qwen' | 'kimi'
+  AI_PROVIDER?: 'gemini' | 'kimi'
   GEMINI_MODEL?: string
   KIMI_MODEL?: string
   KIMI_MODEL_BASIC?: string
-  QWEN_MODEL?: string
 }
 
 export const isGemini = (config: AiModelConfig) => config.AI_PROVIDER === 'gemini'
@@ -19,19 +18,15 @@ export const isKimi = (config: AiModelConfig) => config.AI_PROVIDER === 'kimi'
 
 /** Model for full-plan reconstruction and other high-value interpretation passes. */
 export const planModel = (config: AiModelConfig) =>
-  isGemini(config)
-    ? config.GEMINI_MODEL || 'gemini-4-argon'
-    : isKimi(config)
-      ? config.KIMI_MODEL || 'kimi-k3.1-pro'
-      : config.QWEN_MODEL || 'qwen3.8-max'
+  isGemini(config) || !config.AI_PROVIDER
+    ? config.GEMINI_MODEL || 'gemini-2.5-pro'
+    : config.KIMI_MODEL || 'kimi-k3.1-pro'
 
 /** Cheaper model for small classification passes; falls back to the main model. */
 export const fastPlanModel = (config: AiModelConfig) =>
-  isGemini(config)
-    ? config.GEMINI_MODEL || 'gemini-4-argon'
-    : isKimi(config)
-      ? config.KIMI_MODEL_BASIC || config.KIMI_MODEL || 'kimi-k3.1-pro'
-      : config.QWEN_MODEL || 'qwen3.8-max'
+  isGemini(config) || !config.AI_PROVIDER
+    ? config.GEMINI_MODEL || 'gemini-2.5-pro'
+    : config.KIMI_MODEL_BASIC || config.KIMI_MODEL || 'kimi-k3.1-pro'
 
 /** Model used for the assistant editor and the build-guide narrative. */
 export const assistantModel = planModel

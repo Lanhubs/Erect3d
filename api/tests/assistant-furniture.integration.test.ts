@@ -9,7 +9,7 @@ import type { EditingProvider } from '../src/modules/assistant/provider'
 let disconnected = false
 const provider: EditingProvider = {
   async next(model, history) {
-    expect(model).toBe('qwen3.8-max')
+    expect(model).toBe('gemini-2.5-pro')
     if (disconnected) throw new ProviderFailure('AI_NETWORK', true)
     const context = JSON.parse(history[0].parts![0].text!)
     expect(context.targetFloor.name).toBe('Second floor')
@@ -118,7 +118,7 @@ test('named second floor is furnished, preview remains private and unapplied, Ap
   expect((await loadDocument(h.db, p.id)).document.buildings[0].levels[2].furniture).toHaveLength(3)
   const [usage] =
     await h.db`SELECT model,count(*)::int AS count FROM ai_usage WHERE job_id=${runId} GROUP BY model`
-  expect(usage).toEqual({ model: 'qwen3.8-max', count: 1 })
+  expect(usage).toEqual({ model: 'gemini-2.5-pro', count: 1 })
 })
 test('connection failure retains its useful diagnostic and a fresh user retry executes', async () => {
   const user = await account(h.app),
@@ -140,7 +140,7 @@ test('connection failure retains its useful diagnostic and a fresh user retry ex
   const run = await (await request(h.app, user, `${path}/runs/${failed.runId}`)).json()
   expect(run.status).toBe('failed')
   expect(run.failure_code).toBe('AI_NETWORK')
-  expect(run.progress).toContain('connection to Qwen')
+  expect(run.progress).toContain('connection to Gemini')
   expect(run.proposal).toBeNull()
   expect((await loadDocument(h.db, p.id)).document).toEqual(p)
   const retried = await (await request(h.app, user, `${path}/messages`, 'POST', input)).json()

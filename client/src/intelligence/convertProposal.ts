@@ -314,7 +314,7 @@ export function convertProposal(
   }
   mergeDuplicateWalls()
 
-  // Qwen sometimes names the wrong host wall, or splits the wall around an
+  // The provider sometimes names the wrong host wall, or splits the wall around an
   // opening into separate collinear piers. Recover those openings by bridging
   // the collinear segments either side of the traced gap before placement.
   const syntheticSupports: Wall[] = [],
@@ -794,7 +794,7 @@ function appendOpening(
     }
   }
   if (!wall) {
-    // Qwen may return door leaf/swing points instead of the gap on the host wall.
+    // The provider may return door leaf/swing points instead of the gap on the host wall.
     const hostWall = walls[0]
     if (!hostWall) {
       warnings.push(`Skipping ${candidate.kind} ${candidate.id}: host wall ${candidate.wallId} was not found.`)

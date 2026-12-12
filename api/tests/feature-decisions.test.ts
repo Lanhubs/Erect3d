@@ -48,7 +48,7 @@ test('feature corrections preserve model provenance without becoming training la
     project,
     {
       featureInventory: [feature],
-      provenance: { analysisId: 'analysis-1', model: 'qwen3.8-max', promptVersion: 2 },
+      provenance: { analysisId: 'analysis-1', model: 'gemini-2.5-pro', promptVersion: 50 },
     },
     [{ featureId: feature.id, decision: 'modify', note: 'Confirm the upper destination before connecting.' }],
   )
@@ -57,8 +57,8 @@ test('feature corrections preserve model provenance without becoming training la
     featureId: feature.id,
     decision: 'modify',
     analysisId: 'analysis-1',
-    model: 'qwen3.8-max',
-    promptVersion: 2,
+    model: 'gemini-2.5-pro',
+    promptVersion: 50,
     pipelineVersion: 2,
     verified: false,
   })

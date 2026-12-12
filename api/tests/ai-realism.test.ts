@@ -3,7 +3,7 @@ import { compactReconstructionSchema, expandReconstruction } from '../src/module
 import { responseSchema } from '../src/modules/ai/response-schema'
 import { passInstructions } from '../src/modules/ai/passes'
 import { buildingInstructions } from '../src/modules/ai/building-instructions'
-import { promptVersion } from '../src/modules/ai/qwen-prompts'
+import { promptVersion } from '../src/modules/ai/gemini'
 const drawing = {
   buildingType: 'house',
   footprint: [

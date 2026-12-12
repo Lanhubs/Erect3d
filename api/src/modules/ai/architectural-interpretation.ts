@@ -153,12 +153,12 @@ export function validateArchitecturalInterpretation(
   const parsed = architecturalFeatures.safeParse(value)
   if (!parsed.success) {
     const issues = parsed.error.issues.slice(0, 20).map((issue) => `${issue.path.join('.')}: ${issue.code}`)
-    console.log('[qwen] architectural interpretation schema coercion fallback', { schemaIssues: issues })
+    console.log('[gemini] architectural interpretation schema coercion fallback', { schemaIssues: issues })
     return []
   }
   const sanitized = sanitize(parsed.data, sourceCandidates, requirements, sourceTextIds, proposed)
   if (sanitized.problems.length)
-    console.log('[qwen] architectural interpretation coercion fallback', {
+    console.log('[gemini] architectural interpretation coercion fallback', {
       schemaIssues: sanitized.problems.slice(0, 20),
     })
   return sanitized.features

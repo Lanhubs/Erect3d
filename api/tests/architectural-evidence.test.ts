@@ -29,7 +29,7 @@ test('Gemini receives typed line evidence, candidate coordinates and nearby spat
       width: 1000,
       height: 800,
       pass: 'source-architectural-interpretation',
-      model: 'qwen-test',
+      model: 'gemini-test',
       calibration: { metresPerPixel: 0.01, method: 'manual' },
       candidates,
     },

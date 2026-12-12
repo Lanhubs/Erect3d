@@ -36,20 +36,17 @@ const schema = z
     ASSET_OPTIMIZE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     // The active interpreter is an explicit deployment choice. A provider key
     // being present must never switch providers on its own.
-    AI_PROVIDER: z.enum(['gemini', 'qwen', 'kimi']).default('gemini'),
+    AI_PROVIDER: z.enum(['gemini', 'kimi']).default('gemini'),
     GEMINI_API_KEY: optionalText,
-    GEMINI_MODEL: z.string().default('gemini-4-argon'),
+    GEMINI_MODEL: z.string().default('gemini-2.5-pro'),
     MOONSHOT_API_KEY: optionalText,
     KIMI_BASE_URL: z.string().default('https://api.moonshot.ai/v1'),
     KIMI_MODEL: z.string().default('kimi-k3.1-pro'),
     KIMI_MODEL_BASIC: optionalText,
     // Kimi K3 always reasons; low effort is sufficient for structured extraction.
     KIMI_REASONING_EFFORT: z.enum(['low', 'high', 'max']).default('low'),
-    DASHSCOPE_API_KEY: optionalText,
-    DASHSCOPE_BASE_URL: optionalText,
-    QWEN_MODEL: z.string().default('qwen3.8-max'),
     // The build guide's optional AI layer stays off until an operator turns it
-    // on deliberately: it must never spend another project's Qwen key.
+    // on deliberately: it must never spend another project's Gemini key.
     GUIDE_AI_ENABLED: z.enum(['true', 'false']).default('false'),
     AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(25),
     AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3600000).default(1800000),

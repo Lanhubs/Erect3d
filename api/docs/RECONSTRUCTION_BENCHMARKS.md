@@ -1,8 +1,7 @@
 # Reconstruction fidelity benchmark
 
 This benchmark is a deterministic regression gate for the geometry pipeline that turns
-labelled source candidates into an editable building. It exercises the same path used for
-Qwen reconstructions:
+labelled source candidates into an editable building. It exercises the same path used for Gemini reconstructions:
 
 1. `reconcile` merges measured/AI candidates, collapses duplicate wall bands and inserts
    canonical wall intersections.
@@ -10,7 +9,7 @@ Qwen reconstructions:
 3. `evaluateReconstruction` independently reports source-to-model coverage, duplicate
    traces, room overlap, opening host errors and segment precision.
 
-It does not call Qwen and therefore does not measure model extraction accuracy. It proves
+It does not call Gemini and therefore does not measure model extraction accuracy. It proves
 that a correct source interpretation is converted without inventing, duplicating or losing
 geometry. Model accuracy still requires the labelled-plan gate described in
 [HYBRID_INTERPRETATION.md](HYBRID_INTERPRETATION.md).
@@ -50,7 +49,7 @@ to the original candidate; it does not report splits as missing or unmatched wal
 
 ## Mansion conversion replay (before/after)
 
-The recorded Qwen proposal from the live mansion run is replayed through `convertProposal`
+The recorded Gemini proposal from the live mansion run is replayed through `convertProposal`
 without another model call (`api/.local/mansion-after-fidelity.ts`, output in
 `api/.local/mansion-live/after.json`). The same independent evaluator is used for both
 columns, so these are deterministic conversion changes, not a new AI assessment.
@@ -91,7 +90,7 @@ model contains no duplicate wall bands.
 Articulation footprint rules match what the geometry compiler can actually emit. A polygon
 boundary is a platform for `canopy`, `balcony` and `veranda`, and a perimeter run for
 `railing`; a deck railing traced around its deck is therefore erected as rails and posts
-rather than rejected as an invalid platform. If Qwen sends a polygon for any other linear
+rather than rejected as an invalid platform. If Gemini sends a polygon for any other linear
 profile (for example a screened-porch `cladding`), conversion keeps its two-point source
 span and omits the unsupported footprint instead of failing the whole preview. The detail
 stays editable and is not silently upgraded into a platform.

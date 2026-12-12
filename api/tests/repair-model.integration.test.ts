@@ -14,7 +14,7 @@ afterAll(async () => {
   await h.db.close()
 })
 test('a separately configured bounded repair records its actual model and invalidates interpretation caches', async () => {
-  h.config.QWEN_MODEL = 'qwen3.8-max'
+  h.config.GEMINI_MODEL = 'gemini-2.5-pro'
   const user = await account(h.app),
     project = fixture(),
     level = project.buildings[0].levels[0]
@@ -126,16 +126,16 @@ test('a separately configured bounded repair records its actual model and invali
   }
   const result = await analyze(h.db, h.config, store, provider, job!, AbortSignal.timeout(15000))
   await complete(h.db, job!, result)
-  expect(seen.map((source) => source.model)).toEqual([h.config.QWEN_MODEL, 'qwen3.8-max'])
+  expect(seen.map((source) => source.model)).toEqual([h.config.GEMINI_MODEL, 'gemini-2.5-pro'])
   expect(seen[1].levelContext?.selected.id).toBe(level.id)
   const calls: { model: string; usage: { totalTokens: number } }[] =
     await h.db`SELECT model,usage FROM ai_calls WHERE analysis_id=${analysisId} ORDER BY id`
-  expect(calls.map((call) => call.model).sort()).toEqual([h.config.QWEN_MODEL, 'qwen3.8-max'].sort())
+  expect(calls.map((call) => call.model).sort()).toEqual([h.config.GEMINI_MODEL, 'gemini-2.5-pro'].sort())
   expect(calls.every((call) => call.usage.totalTokens === 7)).toBe(true)
   const [analysis] = await h.db`SELECT status,result FROM analyses WHERE id=${analysisId}`
   expect(analysis.status).toBe('ready')
   expect(analysis.result.quality.status).not.toBe('blocked')
-  h.config.QWEN_MODEL = 'qwen3.8-max'
+  h.config.GEMINI_MODEL = 'gemini-2.5-pro'
   const again = await (await request(h.app, user, `/projects/${project.id}/analysis`, 'POST', input)).json()
   expect(again.analysisId).not.toBe(analysisId)
   await h.db`UPDATE jobs SET status='cancelled' WHERE id=${again.analysisId}`
