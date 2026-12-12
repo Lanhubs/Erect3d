@@ -32,15 +32,37 @@ export function buildReconstruction(
   const rebuilding = input.options.purpose === 'rebuild',
     document = structuredClone(project)
   const owners = new Set(proposal.architecturalRequirements?.systems.map((s) => s.boundaryId))
+  // Auto-own unowned architectural boundaries so they render as platforms
+  // instead of blocking preview. A boundary traced from the source is real
+  // geometry; it just needs a semantic system to be erected.
+  const unownedBoundaries: Candidate[] = []
   for (const c of candidates) {
     if (c.kind === 'architectural-boundary' && !owners.has(c.id)) {
-      diagnostics?.issues.push({
-        code: 'ARCHITECTURE_OWNER_REQUIRED',
-        severity: 'error',
-        candidateId: c.id,
-        message: `Review ${c.id}: this outline needs a named semantic system with boundaryId=${c.id}; it cannot become an unowned mesh.`,
+      unownedBoundaries.push(c)
+      proposal.architecturalRequirements ||= {
+        typology: proposal.understanding?.buildingType || 'house',
+        systems: [],
+      }
+      proposal.architecturalRequirements.systems.push({
+        id: `auto-${c.id}`,
+        name: `${c.label || 'Architectural detail'}`,
+        kind: 'articulation',
+        profile: 'veranda',
+        boundaryId: c.id,
+        origin: 'detected',
+        evidence: `Source outline for ${c.label || c.id} traced from the floor plan; auto-owned for rendering.`,
+        assumptions: ['Auto-created system: no semantic system was assigned to this boundary. Review profile and dimensions.'],
+        parameters: { height: 2.7, depth: 1.5, thickness: 0.2, spacing: 3.0 },
       })
     }
+  }
+  if (unownedBoundaries.length) {
+    diagnostics?.issues.push({
+      code: 'ARCHITECTURE_OWNER_REQUIRED',
+      severity: 'warning',
+      candidateId: unownedBoundaries[0].id,
+      message: `Review ${unownedBoundaries.map((c) => c.id).join(', ')}: outline(s) auto-owned as veranda platform(s). Verify profile and dimensions before applying.`,
+    })
   }
   const typology =
     proposal.architecturalRequirements?.typology || proposal.understanding?.buildingType || 'unknown'

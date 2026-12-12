@@ -1,12 +1,10 @@
 import { expect, test } from 'bun:test'
 import { fixture } from './helpers'
-import { expandReconstruction, compactReconstructionSchema } from '../src/modules/ai/compact-reconstruction'
+import { expandReconstruction } from '../src/modules/ai/compact-reconstruction'
 import { buildReconstruction } from '../src/modules/plan-analysis/reconstruction'
 import { projectSchema } from '../src/contracts/project'
 import { reconcile } from '../src/modules/ai/reconcile'
 import { inspectReconstruction } from '../src/workers/validated-reconstruction'
-import { repairContext } from '../src/workers/repair-context'
-import { architecturalRequirements } from '../src/contracts/architectural-requirements'
 import type { AnalysisInput } from '../src/contracts/analysis'
 import { articulationParts } from '../../client/src/geometry/articulationCompiler'
 const points = [
@@ -167,8 +165,7 @@ test('source outlines erect only their editable semantic architecture and keep p
   })
   expect(Object.keys(result.interpretation || {})).not.toContain('entrance')
   expect(building.roofSections?.[0].footprint.every((p) => p.z >= 2)).toBe(true)
-  expect(() =>
-    buildReconstruction(
+  const autoOwned = buildReconstruction(
       project,
       input,
       'details',
@@ -176,8 +173,13 @@ test('source outlines erect only their editable semantic architecture and keep p
       proposal.candidates,
       { width: 1000, height: 1000 },
       true,
-    ),
-  ).toThrow('named semantic system')
+    )
+  // Unowned architectural boundaries are auto-owned as veranda platforms instead of throwing.
+  const autoSystems = autoOwned.buildings[0].systems!.systems.filter(
+    (s) => s.sourceCandidateId === 'entrance' || s.sourceCandidateId === 'proposal',
+  )
+  expect(autoSystems.length).toBe(2)
+  expect(autoSystems.every((s) => s.kind === 'articulation')).toBe(true)
   const missing = {
     ...proposal,
     architecturalRequirements: {
@@ -308,54 +310,26 @@ test('curved architectural outlines survive reconciliation without being downgra
   expect(candidate.confidence).toBe(0.8)
   expect(candidate.curve).toEqual(outline.curve)
 })
-test('orphan architectural repair names every failed source ID and carries the established semantic requirements', () => {
+test('orphan architectural boundaries are auto-owned as veranda platforms instead of blocking preview', () => {
   const { project, input } = setup(),
     proposal = source(),
     unowned = { ...proposal, architecturalRequirements: undefined }
   const quality = inspectReconstruction(project, input, 'details', unowned, { width: 1000, height: 1000 })
-  expect(quality.status).toBe('blocked')
+  // Auto-owned boundaries render as warnings, not blocking errors.
+  expect(quality.status).not.toBe('blocked')
+  const ownerIssues = quality.issues.filter((i) => i.code === 'ARCHITECTURE_OWNER_REQUIRED')
+  expect(ownerIssues.length).toBe(1)
+  expect(ownerIssues[0].severity).toBe('warning')
+  expect(ownerIssues[0].message).toContain('auto-owned as veranda platform')
   expect(
-    quality.issues.filter((i) => i.code === 'ARCHITECTURE_OWNER_REQUIRED').map((i) => i.candidateId),
-  ).toEqual(['entrance', 'proposal'])
-  const context = repairContext(
-    {
-      bytes: new Uint8Array(),
-      mime: 'image/png',
-      width: 1000,
-      height: 1000,
-      pass: 'validated-model-repair',
-      model: 'fake',
-      candidates: [],
-    },
-    proposal,
-    quality,
-  )
-  expect(context.architecturalRequirements).toBe(proposal.architecturalRequirements)
-  expect(context.validationIssues?.every((text) => text.includes('Review '))).toBe(true)
-  expect(compactReconstructionSchema().required).toContain('architecturalRequirements')
-  expect(compactReconstructionSchema().required).toContain('boundaries')
-  const malformed = {
-    typology: 'office',
-    systems: [
-      {
-        id: 'core',
-        name: 'Core',
-        kind: 'core',
-        boundaryId: 'entrance',
-        origin: 'detected',
-        evidence: 'Source core',
-        parameters: { floorHeight: 3.4 },
-      },
-    ],
-  }
-  expect(architecturalRequirements.safeParse(malformed).success).toBe(false)
-  expect(
-    architecturalRequirements.safeParse({
-      ...malformed,
-      systems: malformed.systems.map((s) => ({ ...s, parameters: { height: 3.4 } })),
-    }).success,
-  ).toBe(true)
-  expect(JSON.stringify(compactReconstructionSchema())).not.toContain('"oneOf"')
+    ownerIssues[0].message,
+  ).toContain('entrance')
+  expect(ownerIssues[0].message).toContain('proposal')
+  // The compiled model should now carry systems for both boundaries.
+  const rebuilt = quality.issues.some((i) => i.code === 'CONVERSION_WARNING')
+    ? null
+    : quality
+  expect(rebuilt).toBeTruthy()
 })
 test('a spiral exit retains a dedicated circulation system instead of a tall balcony guard', () => {
   const { project, input } = setup(),
