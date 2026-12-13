@@ -4,8 +4,8 @@ import { assistantFailure } from '../src/modules/assistant/failure'
 import { ProviderFailure } from '../src/modules/ai/provider'
 
 test('assistant model defaults to Gemini', () => {
-  expect(assistantModel({})).toBe('gemini-2.5-pro')
-  expect(assistantModel({ GEMINI_MODEL: 'gemini-2.5-pro' })).toBe('gemini-2.5-pro')
+  expect(assistantModel({})).toBe('gemini-4-argon')
+  expect(assistantModel({ GEMINI_MODEL: 'gemini-4-argon' })).toBe('gemini-4-argon')
 })
 test('provider diagnostics classify errors without returning credentials, prompts or private data', async () => {
   for (const [status, code] of [

@@ -161,7 +161,7 @@ export async function buildFinalProposal({
           asset.metadata.width,
           asset.metadata.height,
           AbortSignal.timeout(90000),
-          model || 'gemini-2.5-pro',
+          model || 'gemini-4-argon',
           { metresPerPixel },
         )
         if (audit.candidates.length) {

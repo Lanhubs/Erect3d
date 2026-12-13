@@ -38,7 +38,7 @@ const schema = z
     // being present must never switch providers on its own.
     AI_PROVIDER: z.enum(['gemini', 'kimi']).default('gemini'),
     GEMINI_API_KEY: optionalText,
-    GEMINI_MODEL: z.string().default('gemini-2.5-pro'),
+    GEMINI_MODEL: z.string().default('gemini-4-argon'),
     MOONSHOT_API_KEY: optionalText,
     KIMI_BASE_URL: z.string().default('https://api.moonshot.ai/v1'),
     KIMI_MODEL: z.string().default('kimi-k3.1-pro'),

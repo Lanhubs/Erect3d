@@ -19,13 +19,13 @@ export const isKimi = (config: AiModelConfig) => config.AI_PROVIDER === 'kimi'
 /** Model for full-plan reconstruction and other high-value interpretation passes. */
 export const planModel = (config: AiModelConfig) =>
   isGemini(config) || !config.AI_PROVIDER
-    ? config.GEMINI_MODEL || 'gemini-2.5-pro'
+    ? config.GEMINI_MODEL || 'gemini-4-argon'
     : config.KIMI_MODEL || 'kimi-k3.1-pro'
 
 /** Cheaper model for small classification passes; falls back to the main model. */
 export const fastPlanModel = (config: AiModelConfig) =>
   isGemini(config) || !config.AI_PROVIDER
-    ? config.GEMINI_MODEL || 'gemini-2.5-pro'
+    ? config.GEMINI_MODEL || 'gemini-4-argon'
     : config.KIMI_MODEL_BASIC || config.KIMI_MODEL || 'kimi-k3.1-pro'
 
 /** Model used for the assistant editor and the build-guide narrative. */

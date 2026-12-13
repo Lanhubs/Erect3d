@@ -53,7 +53,7 @@ test('paired sources supply explicit floor identity without copying a layout or 
     height: 736,
     candidates: [],
     pass: 'reconstruct-model',
-    model: 'gemini-2.5-pro',
+    model: 'gemini-4-argon',
   }
   await provider.interpret(input, AbortSignal.timeout(1000))
   expect(seen?.levelContext).toEqual(context)
@@ -63,8 +63,8 @@ test('paired sources supply explicit floor identity without copying a layout or 
   expect(reconstructionLevelContext(project, 'missing')).toBeUndefined()
 })
 test('Gemini reconstruction keeps its full budget; other plans use bounded repair output', () => {
-  expect(planGeneration('gemini-2.5-pro', 'reconstruct-model')).toMatchObject({ maxOutputTokens: 65536 })
-  expect(planGeneration('gemini-2.5-pro', 'validated-model-repair').maxOutputTokens).toBe(65536)
+  expect(planGeneration('gemini-4-argon', 'reconstruct-model')).toMatchObject({ maxOutputTokens: 65536 })
+  expect(planGeneration('gemini-4-argon', 'validated-model-repair').maxOutputTokens).toBe(65536)
   expect(planGeneration('kimi-k3.1-pro', 'validated-model-repair').maxOutputTokens).toBe(16000)
   expect(planGeneration('kimi-k3.1-pro', 'reconstruct-model').temperature).toBe(0)
 })
