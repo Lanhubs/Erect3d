@@ -1,6 +1,6 @@
 import type { Wall, WindowUnit } from '../domain/types'
 import type { InstancePart } from '../rendering/EntityInstances'
-import { atWall, wallTangentAngle } from './math'
+import { atWall, snapCoord, wallTangentAngle } from './math'
 import { windowConstruction, windowConstructionIssue } from '../domain/windowConstruction'
 export function windowAssembly(wall: Wall, window: WindowUnit) {
   const issue = windowConstructionIssue(window, wall)
@@ -39,11 +39,11 @@ export function windowAssembly(wall: Wall, window: WindowUnit) {
         along = wall.curve ? 0 : offset
       parts.push({
         center: [
-          origin.x + along * Math.cos(rotation) + z * Math.sin(rotation),
-          window.sill + y,
-          origin.z - along * Math.sin(rotation) + z * Math.cos(rotation),
+          snapCoord(origin.x + along * Math.cos(rotation) + z * Math.sin(rotation)),
+          snapCoord(window.sill + y),
+          snapCoord(origin.z - along * Math.sin(rotation) + z * Math.cos(rotation)),
         ],
-        size: [span, height, depth],
+        size: [snapCoord(span), snapCoord(height), snapCoord(depth)],
         rotation,
         selection,
       })

@@ -1,6 +1,14 @@
 import type { Calibration, Point, Room, Wall, WallCurve } from '../domain/types'
 
 export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.z - a.z)
+
+/** Round a coordinate to remove sub-micron floating-point noise that triggers
+ * WebGL shader precision warnings (X4122). Nine decimal places is nanometer
+ * precision at building scale and cannot introduce visible gaps or overlaps. */
+export const snapCoord = (value: number) => Math.round(value * 1_000_000_000) / 1_000_000_000
+
+/** Round both components of a point to remove floating-point noise. */
+export const snapPoint = (point: Point): Point => ({ x: snapCoord(point.x), z: snapCoord(point.z) })
 export const wallLength = (wall: Wall) =>
   wall.curve
     ? wall.curve.radius * Math.abs(wall.curve.endAngle - wall.curve.startAngle)
@@ -10,15 +18,15 @@ export const atWall = (wall: Wall, offset: number): Point => {
   const t = Math.max(0, Math.min(1, offset / Math.max(length, 0.00001)))
   if (wall.curve) {
     const angle = wall.curve.startAngle + (wall.curve.endAngle - wall.curve.startAngle) * t
-    return {
+    return snapPoint({
       x: wall.curve.center.x + Math.cos(angle) * wall.curve.radius,
       z: wall.curve.center.z + Math.sin(angle) * wall.curve.radius,
-    }
+    })
   }
-  return {
+  return snapPoint({
     x: wall.start.x + (wall.end.x - wall.start.x) * t,
     z: wall.start.z + (wall.end.z - wall.start.z) * t,
-  }
+  })
 }
 export const wallTangentAngle = (wall: Wall, offset: number) => {
   if (!wall.curve) return Math.atan2(wall.end.z - wall.start.z, wall.end.x - wall.start.x)

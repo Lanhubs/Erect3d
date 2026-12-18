@@ -1,5 +1,5 @@
 import type { Door, Passage, Point, SiteFence, Wall, WindowUnit } from '../domain/types'
-import { atWall, distance, wallLength, wallSubpath } from './math'
+import { atWall, distance, snapCoord, wallLength, wallSubpath } from './math'
 
 export type Solid = { start: number; end: number; bottom: number; top: number }
 export type Collider = { a: Point; b: Point; halfWidth: number }
@@ -68,8 +68,8 @@ export function wallRect(wall: Wall, solid: Solid) {
   const a = atWall(wall, solid.start),
     b = atWall(wall, solid.end)
   return {
-    center: [(a.x + b.x) / 2, (solid.bottom + solid.top) / 2, (a.z + b.z) / 2] as [number, number, number],
-    size: [solid.end - solid.start, solid.top - solid.bottom, wall.thickness] as [number, number, number],
+    center: [snapCoord((a.x + b.x) / 2), snapCoord((solid.bottom + solid.top) / 2), snapCoord((a.z + b.z) / 2)] as [number, number, number],
+    size: [snapCoord(solid.end - solid.start), snapCoord(solid.top - solid.bottom), snapCoord(wall.thickness)] as [number, number, number],
     rotation: -Math.atan2(b.z - a.z, b.x - a.x),
   }
 }
@@ -79,8 +79,8 @@ export function wallRects(wall: Wall, solid: Solid) {
   return points.slice(0, -1).map((a, index) => {
     const b = points[index + 1]
     return {
-      center: [(a.x + b.x) / 2, (solid.bottom + solid.top) / 2, (a.z + b.z) / 2] as [number, number, number],
-      size: [distance(a, b), solid.top - solid.bottom, wall.thickness] as [number, number, number],
+      center: [snapCoord((a.x + b.x) / 2), snapCoord((solid.bottom + solid.top) / 2), snapCoord((a.z + b.z) / 2)] as [number, number, number],
+      size: [snapCoord(distance(a, b)), snapCoord(solid.top - solid.bottom), snapCoord(wall.thickness)] as [number, number, number],
       rotation: -Math.atan2(b.z - a.z, b.x - a.x),
     }
   })

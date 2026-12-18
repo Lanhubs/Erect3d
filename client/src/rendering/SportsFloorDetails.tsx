@@ -2,6 +2,7 @@ import { DoubleSide } from 'three'
 import type { Point, Room } from '../domain/types'
 import { SharedStandardMaterial } from './SharedStandardMaterial'
 import { BasketballCourt } from './BasketballCourt'
+import { snapCoord } from '../geometry/math'
 
 const p = (x: number, z: number): Point => ({ x, z })
 
@@ -22,10 +23,10 @@ function Marking({
   if (length < 0.01) return null
   return (
     <mesh
-      position={[(start.x + end.x) / 2, 0.065, (start.z + end.z) / 2]}
+      position={[snapCoord((start.x + end.x) / 2), 0.065, snapCoord((start.z + end.z) / 2)]}
       rotation={[0, -Math.atan2(dz, dx), 0]}
     >
-      <boxGeometry args={[length, 0.025, thickness]} />
+      <boxGeometry args={[snapCoord(length), 0.025, snapCoord(thickness)]} />
       <meshBasicMaterial color={color} />
     </mesh>
   )

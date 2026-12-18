@@ -1,5 +1,5 @@
 import type { Point, Wall } from '../domain/types'
-import { wallSubpath } from '../geometry/math'
+import { snapCoord, snapPoint, wallSubpath } from '../geometry/math'
 import type { Solid } from '../geometry/walls'
 
 export { baseGap, revealBand, revealDepth } from '../geometry/junctions'
@@ -32,10 +32,10 @@ const spans = (wall: Wall, solid: Solid): Span[] => {
 
 const along = (span: Span, offset: number): Point => {
   const ratio = (offset - span.start) / Math.max(1e-6, span.end - span.start)
-  return {
+  return snapPoint({
     x: span.a.x + (span.b.x - span.a.x) * ratio,
     z: span.a.z + (span.b.z - span.a.z) * ratio,
-  }
+  })
 }
 
 const piece = (
@@ -55,14 +55,18 @@ const piece = (
     dz = b.z - a.z
   const length = Math.hypot(dx, dz)
   if (length <= 0.001 || top - bottom <= 0.001) return null
-  const center: [number, number, number] = [(a.x + b.x) / 2, (bottom + top) / 2, (a.z + b.z) / 2]
+  const center: [number, number, number] = [
+    snapCoord((a.x + b.x) / 2),
+    snapCoord((bottom + top) / 2),
+    snapCoord((a.z + b.z) / 2),
+  ]
   if (offset !== 0) {
-    center[0] += (-dz / length) * offset
-    center[2] += (dx / length) * offset
+    center[0] += snapCoord((-dz / length) * offset)
+    center[2] += snapCoord((dx / length) * offset)
   }
   return {
     center,
-    size: [length + extend, top - bottom, thickness],
+    size: [snapCoord(length + extend), snapCoord(top - bottom), snapCoord(thickness)],
     rotation: -Math.atan2(dz, dx),
     kind,
   }

@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { RoofFace, Vertex } from './roof'
 import { ROOF_THICKNESS } from './roofSeat'
+import { snapCoord } from './math'
 // Each roof plane has outward/upward winding, physical UVs and a distinct
 // underside. A two-sided textured plane cannot represent a roof soffit.
 function roofUvAxes(a: Vertex, b: Vertex, c: Vertex) {
@@ -28,7 +29,7 @@ export function roofSurfaceGeometry(faces: RoofFace[], top = true) {
       start = positions.length / 3,
       axes = roofUvAxes(face[0], face[1], face[2])
     for (const [x, y, z] of face) {
-      positions.push(x, y, z)
+      positions.push(snapCoord(x), snapCoord(y), snapCoord(z))
       uv.push((x * axes.across.x + y * axes.across.y + z * axes.across.z) / 2)
       uv.push((x * axes.slope.x + y * axes.slope.y + z * axes.slope.z) / 2)
     }

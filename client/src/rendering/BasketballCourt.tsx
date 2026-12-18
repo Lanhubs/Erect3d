@@ -1,5 +1,6 @@
 import { DoubleSide } from 'three'
 import type { Room } from '../domain/types'
+import { snapCoord } from '../geometry/math'
 // Court markings are a surface finish, with no collidable wall geometry.
 export function BasketballCourt({ room }: { room: Room }) {
   const xs = room.polygon.map((point) => point.x),
@@ -10,8 +11,8 @@ export function BasketballCourt({ room }: { room: Room }) {
     maxZ = Math.max(...zs)
   const w = maxX - minX,
     d = maxZ - minZ,
-    cx = (minX + maxX) / 2,
-    cz = (minZ + maxZ) / 2,
+    cx = snapCoord((minX + maxX) / 2),
+    cz = snapCoord((minZ + maxZ) / 2),
     scale = Math.min(w / 28, d / 15)
   if (scale <= 0 || !Number.isFinite(scale)) return null
   const color = '#28455c',
@@ -20,14 +21,14 @@ export function BasketballCourt({ room }: { room: Room }) {
   const line = (a: number, b: number, c: number, e: number, key: string) => {
     const length = Math.hypot(c - a, e - b)
     return (
-      <mesh key={key} position={[(a + c) / 2, y, (b + e) / 2]} rotation={[0, -Math.atan2(e - b, c - a), 0]}>
-        <boxGeometry args={[length, 0.008, stroke]} />
+      <mesh key={key} position={[snapCoord((a + c) / 2), y, snapCoord((b + e) / 2)]} rotation={[0, -Math.atan2(e - b, c - a), 0]}>
+        <boxGeometry args={[snapCoord(length), 0.008, snapCoord(stroke)]} />
         <meshBasicMaterial color={color} />
       </mesh>
     )
   }
   const ring = (x: number, r: number, key: string, start = 0, sweep = Math.PI * 2) => (
-    <mesh key={key} position={[x, y, cz]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh key={key} position={[snapCoord(x), y, cz]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[Math.max(0, r - stroke / 2), r + stroke / 2, 64, 1, start, sweep]} />
       <meshBasicMaterial color={color} side={DoubleSide} />
     </mesh>

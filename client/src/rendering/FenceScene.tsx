@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, DoubleSide, InstancedMesh, Matrix4, Object3D, Shape, ShapeGeometry } from 'three'
 import type { Point, SiteFence } from '../domain/types'
+import { snapCoord, snapPoint } from '../geometry/math'
 function pointOnSegment(start: { x: number; z: number }, end: { x: number; z: number }, distance: number) {
   const dx = end.x - start.x,
     dz = end.z - start.z
   const length = Math.hypot(dx, dz) || 1
   const ratio = Math.max(0, Math.min(1, distance / length))
-  return { x: start.x + dx * ratio, z: start.z + dz * ratio }
+  return snapPoint({ x: start.x + dx * ratio, z: start.z + dz * ratio })
 }
 
 type FencePart = {
@@ -43,9 +44,9 @@ function InstancedMetalFence({ parts, color }: { parts: FencePart[]; color: stri
         for (let index = 0; index <= posts; index++) {
           const distance = (length * index) / posts
           items.push({
-            x: part.start.x + Math.cos(angle) * distance,
+            x: snapCoord(part.start.x + Math.cos(angle) * distance),
             y: part.height / 2,
-            z: part.start.z + Math.sin(angle) * distance,
+            z: snapCoord(part.start.z + Math.sin(angle) * distance),
             width: 0.08,
             height: part.height,
             depth: 0.08,
@@ -53,9 +54,9 @@ function InstancedMetalFence({ parts, color }: { parts: FencePart[]; color: stri
         }
         for (let distance = 0.14; distance < length - 0.08; distance += 0.14)
           items.push({
-            x: part.start.x + Math.cos(angle) * distance,
+            x: snapCoord(part.start.x + Math.cos(angle) * distance),
             y: part.height / 2,
-            z: part.start.z + Math.sin(angle) * distance,
+            z: snapCoord(part.start.z + Math.sin(angle) * distance),
             width: 0.025,
             height: part.height - 0.08,
             depth: 0.025,
@@ -181,7 +182,7 @@ export function FenceMesh({ siteFence, onSelect }: { siteFence?: SiteFence; onSe
       </group>,
       <group
         key={`gate-${gate.id}`}
-        position={[centerX, gate.height * 0.62, centerZ]}
+        position={[snapCoord(centerX), gate.height * 0.62, snapCoord(centerZ)]}
         rotation={[0, -axis, 0]}
       >
         <mesh castShadow receiveShadow>
@@ -227,12 +228,12 @@ export function FenceMesh({ siteFence, onSelect }: { siteFence?: SiteFence; onSe
           return (
             <mesh
               key={`fence-${index}`}
-              position={[centerX, part.height / 2, centerZ]}
+              position={[snapCoord(centerX), part.height / 2, snapCoord(centerZ)]}
               rotation={[0, -angle, 0]}
               castShadow
               receiveShadow
             >
-              <boxGeometry args={[length, part.height, part.thickness]} />
+              <boxGeometry args={[snapCoord(length), part.height, part.thickness]} />
               <meshStandardMaterial
                 color={part.color}
                 metalness={siteFence.material === 'metal' ? 0.55 : 0.02}
@@ -253,10 +254,10 @@ export function FenceMesh({ siteFence, onSelect }: { siteFence?: SiteFence; onSe
               <mesh
                 key={`fence-cap-${index}`}
                 position={[
-                  (part.start.x + part.end.x) / 2,
-                  part.height + 0.025,
-                  (part.start.z + part.end.z) / 2,
-                ]}
+                    snapCoord((part.start.x + part.end.x) / 2),
+                    part.height + 0.025,
+                    snapCoord((part.start.z + part.end.z) / 2),
+                  ]}
                 rotation={[0, -Math.atan2(dz, dx), 0]}
                 castShadow
                 receiveShadow

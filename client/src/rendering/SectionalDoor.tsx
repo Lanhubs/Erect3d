@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { BoxGeometry, MeshStandardMaterial, type Group } from 'three'
 import { sectionalPanelPose } from '../geometry/sectionalDoor'
+import { snapCoord } from '../geometry/math'
 import { useRenderResources } from './RenderResources'
 export function SectionalDoor({
   width,
@@ -18,7 +19,7 @@ export function SectionalDoor({
 }) {
   const resources = useRenderResources()
   const count = Math.max(3, Math.min(12, Math.ceil(height / 0.45))),
-    panelHeight = (height - 0.08) / count
+    panelHeight = snapCoord((height - 0.08) / count)
   const refs = useRef<(Group | null)[]>([]),
     progress = useRef(0),
     invalidate = useThree((s) => s.invalidate)

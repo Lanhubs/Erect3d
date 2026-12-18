@@ -6,13 +6,14 @@ import { roofSurfaceProperties } from './roofTextures'
 import { roofSurfaceGeometry, roofSoffitGeometry } from '../geometry/roofSurfaceGeometry'
 import { ROOF_THICKNESS } from '../geometry/roofSeat'
 import { roofBoundaryEdges } from '../geometry/roofBoundary'
+import { snapCoord } from '../geometry/math'
 import { useGraphicsSettings } from './GraphicsRuntime'
 
 function shellGeometry(faces: RoofFace[]) {
   const positions: number[] = []
   for (const [a, b] of roofBoundaryEdges(faces)) {
-    const belowA: Vertex = [a[0], a[1] - ROOF_THICKNESS, a[2]]
-    const belowB: Vertex = [b[0], b[1] - ROOF_THICKNESS, b[2]]
+    const belowA: Vertex = [snapCoord(a[0]), snapCoord(a[1] - ROOF_THICKNESS), snapCoord(a[2])]
+    const belowB: Vertex = [snapCoord(b[0]), snapCoord(b[1] - ROOF_THICKNESS), snapCoord(b[2])]
     positions.push(...a, ...b, ...belowB, ...a, ...belowB, ...belowA)
   }
   const geometry = new BufferGeometry()

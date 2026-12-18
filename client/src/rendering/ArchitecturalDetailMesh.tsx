@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { CatmullRomCurve3, InstancedMesh, Object3D, TubeGeometry, Vector3 } from 'three'
 import type { ArchitecturalDetail, Selection } from '../domain/types'
+import { snapCoord } from '../geometry/math'
 
 const colors = { concrete: '#b3b4ad', steel: '#687477', timber: '#987857', glass: '#a2c0c3' }
 function Repeats({
@@ -74,7 +75,11 @@ export function ArchitecturalDetailMesh({
       pier = Math.max(0.2, height - radius)
     const points = Array.from({ length: 17 }, (_, index) => {
       const angle = Math.PI - (index * Math.PI) / 16
-      return new Vector3(radius * Math.cos(angle), pier + radius * Math.sin(angle), 0)
+      return new Vector3(
+        snapCoord(radius * Math.cos(angle)),
+        snapCoord(pier + radius * Math.sin(angle)),
+        0,
+      )
     })
     return {
       pier,
@@ -86,9 +91,9 @@ export function ArchitecturalDetailMesh({
   return (
     <group
       position={[
-        (detail.start.x + detail.end.x) / 2,
+        snapCoord((detail.start.x + detail.end.x) / 2),
         detail.baseElevation,
-        (detail.start.z + detail.end.z) / 2,
+        snapCoord((detail.start.z + detail.end.z) / 2),
       ]}
       rotation={[0, -Math.atan2(dz, dx), 0]}
       onClick={(event) => {
