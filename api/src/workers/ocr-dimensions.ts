@@ -3,10 +3,11 @@ import { promisify } from 'util'
 import { writeFileSync, existsSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { readConfig } from '../config/env'
 import type { SourceText } from '../contracts/source-text'
 import type { LabelReading } from '../contracts/source-text'
 
-const PYTHON = 'C:\\Users\\Dell\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe'
+const PYTHON = readConfig().PYTHON_PATH || 'python'
 const SCRIPT_DIR = join(tmpdir(), 'erect3d-ml')
 const OCR_SCRIPT = join(SCRIPT_DIR, 'ocr.py')
 

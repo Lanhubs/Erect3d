@@ -29,6 +29,7 @@ const schema = z
     STORAGE_SIGNING_KEY: optionalText,
     DXF_TO_DWG_CONVERTER_PATH: optionalText,
     DWG_CONVERTER_PATH: optionalText,
+    PYTHON_PATH: optionalText,
     CAD_MAX_BYTES: z.coerce.number().int().min(1_048_576).max(67_108_864).default(33_554_432),
     CAD_CONVERT_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(180_000).default(60_000),
     CAD_MAX_ENTITIES: z.coerce.number().int().min(1_000).max(1_000_000).default(200_000),
